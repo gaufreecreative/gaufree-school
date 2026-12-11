@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Packet journey</title>
+<style>
+:root{--bg:#f7f2ea;--ink:#1d1b19;--mute:#6b645b;--acc:#c85a22;--teal:#0e7c7b;--line:#e2d8c8}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);padding:12px}
+h3{margin:0 0 6px;font-size:17px}.mute{color:var(--mute);font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
+svg{width:100%;display:block}
+.seg{display:flex;background:#f0e9dd;border-radius:10px;padding:3px}.seg button{flex:1;border:0;background:none;font:inherit;font-size:13px;padding:7px;border-radius:8px;cursor:pointer}.seg button.on{background:#fff;font-weight:700}
+.nav{display:flex;gap:8px;margin-top:10px}.nav button{flex:1;font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px;cursor:pointer}
+#next{background:var(--teal);color:#fff}#prev{background:#f0e9dd}
+.step{font-size:12px;color:var(--mute)}.title{font-weight:700;font-size:16px;margin:2px 0 4px}
+.pkt{font:12px ui-monospace,Menlo,monospace;background:#f7f2ea;border:1px dashed #d8cfbf;border-radius:8px;padding:6px 8px;margin-top:6px;white-space:pre-wrap}
+</style></head><body>
+<h3>Follow a packet</h3>
+<div class="mute">Step through what really happens when a laptop joins a network and opens a website, or prints to a printer in the same room.</div>
+<div class="card">
+<div class="seg" id="sc"><button data-s="web" class="on">Open a website</button><button data-s="local">Print in the office</button></div>
+<svg viewBox="0 0 340 232" id="sv"></svg>
+<div class="step" id="sn"></div><div class="title" id="st"></div><div id="sd"></div><div class="pkt" id="sp"></div>
+<div class="nav"><button id="prev">‹ Back</button><button id="next">Next ›</button></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const N={lap:[40,120,"💻","Laptop","192.168.1.23"],prn:[40,185,"🖨️","Printer","192.168.1.50"],sw:[120,150,"🔀","Switch",""],rt:[195,95,"📶","Router","192.168.1.1"],net:[262,95,"🌐","Internet",""],dns:[300,30,"📖","DNS server","1.1.1.1"],web:[305,170,"🖥️","Website","203.0.113.10"]};
+const WEB=[
+ {t:"Joining the network",d:"The laptop connects by cable or Wi-Fi. It has a <b>MAC address</b> (a hardware ID burned in at the factory) but no IP address yet.",p:[],pk:"MAC: 3c:22:fb:1a:9e:07\nIP: none yet"},
+ {t:"DHCP: Discover",d:"It shouts to everyone on the local network: <b>\"Is there a DHCP server? I need an address.\"</b> This is a <b>broadcast</b>, so the switch sends it out every port.",p:["lap","sw","rt"],pk:"From: 0.0.0.0  To: 255.255.255.255 (everyone)\n\"DHCP Discover\""},
+ {t:"DHCP: Offer and Ack",d:"The router (acting as DHCP server) offers an address, the laptop requests it, the router confirms. Four messages: <b>Discover, Offer, Request, Ack</b> (\"DORA\").",p:["rt","sw","lap"],pk:"Your IP: 192.168.1.23\nMask: 255.255.255.0 (/24)\nGateway: 192.168.1.1\nDNS: 1.1.1.1\nLease: 24 hours"},
+ {t:"DNS: finding the address",d:"You type <b>example.com</b>. Computers use numbers, so the laptop asks a <b>DNS server</b>: \"What's the IP for example.com?\" The DNS server is on another network, so the question goes via the router.",p:["lap","sw","rt","net","dns"],pk:"Q: example.com → ?"},
+ {t:"DNS answer",d:"The DNS server replies with the website's IP address. The laptop remembers it for a while (cache), so next time it can skip this step.",p:["dns","net","rt","sw","lap"],pk:"A: example.com = 203.0.113.10"},
+ {t:"Local or remote?",d:"The laptop compares the website's IP with its own network (192.168.1.0/24). <b>203.0.113.10 is not on my network</b>, so it sends the packet to the <b>default gateway</b>, the router.",p:[],pk:"203.0.113.10 & 255.255.255.0 = 203.0.113.0\n≠ 192.168.1.0  → send to gateway"},
+ {t:"Switch: delivering by MAC",d:"The switch reads the destination <b>MAC address</b> and sends the frame only out the port where the router is. Switches work inside one network.",p:["lap","sw","rt"],pk:"To MAC: router's MAC\nTo IP: 203.0.113.10"},
+ {t:"Router: NAT and forwarding",d:"Your home has one <b>public IP</b> from the internet provider. The router swaps the private source address for the public one (<b>NAT</b>), remembers who asked, then sends it toward the internet. Routers connect <b>different</b> networks.",p:["rt","net","web"],pk:"From: 192.168.1.23 → 198.51.100.7 (public)\nTo: 203.0.113.10 port 443 (HTTPS)"},
+ {t:"The reply comes home",d:"The website answers the public IP. The router checks its NAT table, swaps the address back to 192.168.1.23, and the switch delivers it to the laptop. The page loads, after hundreds of packets like this.",p:["web","net","rt","sw","lap"],pk:"To: 198.51.100.7 → 192.168.1.23\n✓ Page loads"}];
+const LOCAL=[
+ {t:"Print a page",d:"The laptop (192.168.1.23/24) wants to print to the office printer at <b>192.168.1.50</b>.",p:[],pk:"Destination: 192.168.1.50"},
+ {t:"Local or remote?",d:"192.168.1.50 is <b>on the same network</b> (same first three numbers with a /24). No router needed.",p:[],pk:"192.168.1.50 & 255.255.255.0 = 192.168.1.0\n= my network  → deliver directly"},
+ {t:"ARP: who has that IP?",d:"The laptop needs the printer's MAC address. It broadcasts an <b>ARP</b> request: \"Who has 192.168.1.50?\" The printer answers with its MAC.",p:["lap","sw","prn"],pk:"ARP: Who has 192.168.1.50? Tell 192.168.1.23\nReply: 192.168.1.50 is at 00:1b:a9:44:02:c1"},
+ {t:"Switch delivers it",d:"The switch sends the print job straight to the printer's port. The router never sees it. That's why local traffic is fast and keeps working even if the internet is down.",p:["lap","sw","prn"],pk:"✓ Printing"},
+ {t:"Why this matters for cameras",d:"An NVR and its cameras on the same subnet talk directly through the switch, just like this. Put them on different subnets and every frame has to go through a router.",p:[],pk:"NVR 192.168.1.10 ↔ Camera 192.168.1.101 (same /24)"}];
+let sc="web",i=0,anim=null;
+function base(hl){let s="";
+ const links=[["lap","sw"],["prn","sw"],["sw","rt"],["rt","net"],["net","dns"],["net","web"]];
+ links.forEach(([a,b])=>{const A=N[a],B=N[b];s+=`<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="#d8cfbf" stroke-width="3"/>`;});
+ Object.entries(N).forEach(([k,n])=>{const on=hl.includes(k);s+=`<g opacity="${(sc==="local"&&["net","dns","web"].includes(k))?0.35:1}"><circle cx="${n[0]}" cy="${n[1]}" r="17" fill="${on?"#fff4df":"#fff"}" stroke="${on?"#c85a22":"#d8cfbf"}" stroke-width="2"/><text x="${n[0]}" y="${n[1]+6}" text-anchor="middle" font-size="16">${n[2]}</text><text x="${n[0]}" y="${n[1]+30}" text-anchor="middle" font-size="9" font-weight="700">${n[3]}</text>${n[4]?`<text x="${n[0]}" y="${n[1]+40}" text-anchor="middle" font-size="8" fill="#6b645b">${n[4]}</text>`:""}</g>`;});
+ return s;}
+function show(){
+ const S=sc==="web"?WEB:LOCAL,st=S[i];
+ $("#sn").textContent=`Step ${i+1} of ${S.length}`;$("#st").textContent=st.t;$("#sd").innerHTML=st.d;$("#sp").textContent=st.pk;
+ $("#prev").disabled=i===0;$("#next").textContent=i===S.length-1?"Start over ↺":"Next ›";
+ $("#sv").innerHTML=base(st.p)+`<circle id="dot" r="6" fill="#c85a22" opacity="0"/>`;
+ cancelAnimationFrame(anim);if(st.p.length<2)return;
+ const pts=st.p.map(k=>N[k]);let t0=null;const dur=500*(pts.length-1);
+ const step=ts=>{if(!t0)t0=ts;const f=Math.min(1,(ts-t0)/dur),seg=Math.min(pts.length-2,Math.floor(f*(pts.length-1))),lf=f*(pts.length-1)-seg;
+  const a=pts[seg],b=pts[seg+1],d=$("#dot");if(!d)return;d.setAttribute("cx",a[0]+(b[0]-a[0])*lf);d.setAttribute("cy",a[1]+(b[1]-a[1])*lf);d.setAttribute("opacity",1);
+  if(f<1)anim=requestAnimationFrame(step);};anim=requestAnimationFrame(step);}
+$("#next").onclick=()=>{const S=sc==="web"?WEB:LOCAL;i=i===S.length-1?0:i+1;show();};
+$("#prev").onclick=()=>{if(i>0){i--;show();}};
+document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{sc=b.dataset.s;i=0;document.querySelectorAll("[data-s]").forEach(x=>x.classList.toggle("on",x===b));show();});
+show();
+</script></body></html>

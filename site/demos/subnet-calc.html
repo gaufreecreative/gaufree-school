@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IP address and subnet explorer</title>
+<style>
+:root{--bg:#f7f2ea;--ink:#1d1b19;--mute:#6b645b;--net:#0e7c7b;--host:#c85a22;--line:#e2d8c8;--ok:#2e8b57;--bad:#c0392b}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);padding:12px}
+h3{margin:0 0 6px;font-size:17px}.mute{color:var(--mute);font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
+input[type=text]{font:16px ui-monospace,Menlo,monospace;padding:8px;border-radius:8px;border:1px solid var(--line);width:100%}
+input[type=range]{width:100%;accent-color:var(--net)}label{display:block;margin-top:8px;font-size:14px}
+.bits{font:13px ui-monospace,Menlo,monospace;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px}
+.oct{text-align:center}.oct .d{font-weight:700;font-size:15px}.oct .b span{display:inline-block;width:10.5%;border-radius:3px}
+.n{background:rgba(14,124,123,.18);color:var(--net)}.h{background:rgba(200,90,34,.15);color:var(--host)}
+.r{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #f0e9dd;font-size:14px}.r b{font-family:ui-monospace,Menlo,monospace}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:700;color:#fff}
+.presets button{font:inherit;font-size:13px;border:0;border-radius:99px;padding:5px 10px;margin:4px 4px 0 0;background:#f0e9dd;cursor:pointer}
+</style></head><body>
+<h3>IP address and subnet explorer</h3>
+<div class="mute">Type an IP address and slide the prefix. <span class="n">&nbsp;Teal bits&nbsp;</span> name the network. <span class="h">&nbsp;Orange bits&nbsp;</span> number the devices on it.</div>
+<div class="card">
+<label>IP address<input type="text" id="ip" value="192.168.1.23" inputmode="decimal"></label>
+<label>Prefix: <b id="cv"></b> (mask <b id="mk"></b>)</label><input type="range" id="c" min="8" max="32" value="24">
+<div class="presets"><button data-p="192.168.1.23/24">Home network</button><button data-p="10.0.20.15/16">Big office</button><button data-p="172.16.5.130/26">Small subnet /26</button><button data-p="8.8.8.8/32">Public DNS server</button></div>
+<div class="bits" id="bits"></div>
+</div>
+<div class="card" id="out"></div>
+<div class="card">
+<b>Same network?</b>
+<label>Another device's IP<input type="text" id="ip2" value="192.168.1.50" inputmode="decimal"></label>
+<div id="same" style="margin-top:6px;font-weight:700"></div>
+<div class="mute" id="sameWhy"></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const parse=s=>{const p=s.trim().split(".");if(p.length!==4)return null;const n=p.map(Number);if(n.some(x=>!Number.isInteger(x)||x<0||x>255)||p.some(x=>x===""))return null;return ((n[0]<<24)>>>0)+(n[1]<<16)+(n[2]<<8)+n[3];};
+const str=v=>[24,16,8,0].map(s=>(v>>>s)&255).join(".");
+const maskOf=c=>c===0?0:(0xFFFFFFFF<<(32-c))>>>0;
+function kind(v){const o=v>>>24,o2=(v>>>16)&255;
+ if(o===10||(o===172&&o2>=16&&o2<=31)||(o===192&&o2===168))return["Private (RFC 1918)","#0e7c7b","Used inside homes and businesses. Not reachable from the internet directly."];
+ if(o===127)return["Loopback","#8a4fa3","Always means 'this device itself'."];
+ if(o===169&&o2===254)return["Link-local (APIPA)","#d08a1a","A device gives itself this when it can't reach a DHCP server. Usually means a problem."];
+ if(o>=224&&o<=239)return["Multicast","#8a4fa3","One sender, many listeners (some cameras use it)."];
+ if(o===0||o>=240)return["Reserved","#888","Not for normal devices."];
+ return["Public","#c85a22","Reachable on the internet. Your internet provider gives you one of these."];}
+function draw(){
+ const v=parse($("#ip").value),c=+$("#c").value,m=maskOf(c);$("#cv").textContent="/"+c;$("#mk").textContent=str(m);
+ if(v===null){$("#bits").innerHTML="";$("#out").innerHTML='<span style="color:var(--bad)">Not a valid IPv4 address. Use four numbers from 0 to 255, like 192.168.1.23.</span>';return;}
+ let h="";for(let o=0;o<4;o++){const d=(v>>>(24-o*8))&255;let b="";for(let i=0;i<8;i++){const bit=o*8+i;b+=`<span class="${bit<c?"n":"h"}">${(d>>(7-i))&1}</span>`;}h+=`<div class="oct"><div class="d">${d}</div><div class="b">${b}</div></div>`;}
+ $("#bits").innerHTML=h;
+ const net=(v&m)>>>0,bc=(net|(~m>>>0))>>>0,total=2**(32-c),usable=c>=31?(c===32?1:2):total-2;
+ const k=kind(v);
+ const first=c>=31?net:net+1,last=c>=31?bc:bc-1;
+ $("#out").innerHTML=`<div style="margin-bottom:6px"><span class="tag" style="background:${k[1]}">${k[0]}</span> <span class="mute">${k[2]}</span></div>
+ <div class="r"><span>Network address</span><b>${str(net)}/${c}</b></div>
+ <div class="r"><span>First usable</span><b>${str(first)}</b></div>
+ <div class="r"><span>Last usable</span><b>${str(last)}</b></div>
+ <div class="r"><span>Broadcast</span><b>${c>=31?"none":str(bc)}</b></div>
+ <div class="r"><span>Devices that fit</span><b>${usable.toLocaleString()}</b></div>
+ <div class="mute" style="margin-top:6px">${c<=30?"Two addresses are taken: the network address (all host bits 0) and the broadcast (all host bits 1).":c===32?"/32 means exactly one address.":"/31 is used for point-to-point links between routers."}</div>`;
+ const v2=parse($("#ip2").value);
+ if(v2===null){$("#same").textContent="Type a valid address.";$("#sameWhy").textContent="";return;}
+ const same=((v2&m)>>>0)===net;
+ $("#same").textContent=same?"✓ Yes, same network":"✗ No, different network";$("#same").style.color=same?"var(--ok)":"var(--bad)";
+ $("#sameWhy").textContent=same?"They can talk directly through a switch. No router needed.":"Traffic between them has to go through a router (the default gateway).";
+}
+document.querySelectorAll("input").forEach(e=>e.addEventListener("input",draw));
+document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{const[i,c]=b.dataset.p.split("/");$("#ip").value=i;$("#c").value=c;draw();});
+draw();
+</script></body></html>
