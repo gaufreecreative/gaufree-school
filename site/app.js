@@ -5,7 +5,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const CFG = window.SCHOOL_CONFIG;
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
 const FN = CFG.supabaseUrl + "/functions/v1/school-hook";
-const UI_VERSION = "1";
+const UI_VERSION = "2";
 
 // Languages offered at sign-up. Any two-letter code the translator supports works.
 const LANGS = [
@@ -22,9 +22,9 @@ const RTL = ["ar", "he", "fa", "ur"];
 
 // ---------- words on screen (English is the source; Spanish is hand-written; others are machine-translated once) ----------
 const EN = {
-  signin_title: "Sign in", signin_intro: "Enter your email and we'll send you a sign-in code.",
-  email: "Email", send_code: "Email me a sign-in code", code: "Code from the email", sign_in: "Sign in",
-  code_sent: "Check your email for the code. It can take a minute.", other_email: "Use a different email",
+  signin_title: "Sign in", signin_intro: "Enter your email and we'll send you a sign-in link.",
+  email: "Email", send_code: "Email me a sign-in link", code: "Code from the email", sign_in: "Sign in",
+  code_sent: "Check your email and tap the sign-in link. It can take a minute.", other_email: "Use a different email",
   language: "Language", app_lang_note: "The whole school will be shown in this language.",
   apply_title: "Join the school", apply_intro: "Tell us a little about you. The teacher will review your application.",
   your_name: "Your name", why: "What do you want to learn?", send_application: "Send application",
@@ -49,9 +49,9 @@ const EN = {
   free_plan: "Free access", founding_plan: "Founding student", standard_plan: "Standard",
 };
 const ES = {
-  signin_title: "Iniciar sesión", signin_intro: "Escribe tu correo y te enviaremos un código para entrar.",
-  email: "Correo electrónico", send_code: "Enviarme un código", code: "Código del correo", sign_in: "Entrar",
-  code_sent: "Revisa tu correo para ver el código. Puede tardar un minuto.", other_email: "Usar otro correo",
+  signin_title: "Iniciar sesión", signin_intro: "Escribe tu correo y te enviaremos un enlace para entrar.",
+  email: "Correo electrónico", send_code: "Enviarme un enlace", code: "Código del correo", sign_in: "Entrar",
+  code_sent: "Revisa tu correo y toca el enlace para entrar. Puede tardar un minuto.", other_email: "Usar otro correo",
   language: "Idioma", app_lang_note: "Toda la escuela se mostrará en este idioma.",
   apply_title: "Únete a la escuela", apply_intro: "Cuéntanos un poco sobre ti. El maestro revisará tu solicitud.",
   your_name: "Tu nombre", why: "¿Qué quieres aprender?", send_application: "Enviar solicitud",
@@ -207,9 +207,6 @@ views.signin = () => {
       <p class="muted">${esc(t("signin_intro"))}</p>
       ${S.sentCodeTo ? `
         <p>${esc(t("code_sent"))}</p><p class="small muted">${esc(S.sentCodeTo)}</p>
-        <label for="code">${esc(t("code"))}</label>
-        <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456">
-        <button class="btn block" data-a="verify">${esc(t("sign_in"))}</button>
         <button class="link" data-a="otherEmail">${esc(t("other_email"))}</button>`
       : `
         <label for="email">${esc(t("email"))}</label>
