@@ -705,7 +705,19 @@ async function saveDraft(extra = {}) {
   draft = data;
 }
 A.saveLesson = async () => { try { await saveDraft(); toast("Saved"); renderEditor(); } catch (e) { fail(e); } };
-A.publishLesson = async (el) => { try { await saveDraft({ posted: el.dataset.v === "1" }); toast(el.dataset.v === "1" ? "Published. Students are alerted." : "Unpublished"); renderEditor(); } catch (e) { fail(e); } };
+A.publishLesson = async (el) => {
+  try {
+    const on = el.dataset.v === "1";
+    await saveDraft({ posted: on });
+    let topicToo = false;
+    if (on && draft.topic_id) {
+      const { data } = await sb.from("school_topics").update({ posted: true }).eq("id", draft.topic_id).eq("posted", false).select("id");
+      topicToo = !!(data && data.length);
+    }
+    toast(on ? (topicToo ? "Published, and its topic is now live too." : "Published. Students are alerted.") : "Unpublished");
+    renderEditor();
+  } catch (e) { fail(e); }
+};
 A.previewLesson = async () => {
   try {
     await saveDraft();
