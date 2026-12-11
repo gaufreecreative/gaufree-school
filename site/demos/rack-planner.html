@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rack planner</title>
+<style>
+:root{--bg:#f7f2ea;--ink:#1d1b19;--mute:#6b645b;--acc:#c85a22;--teal:#0e7c7b;--line:#e2d8c8;--ok:#2e8b57;--bad:#c0392b;--warn:#d08a1a}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);padding:12px}
+h3{margin:0 0 6px;font-size:17px}.mute{color:var(--mute);font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
+.wrap{display:grid;grid-template-columns:150px 1fr;gap:10px}
+.rack{background:#2b2b2b;border-radius:8px;padding:6px 10px;align-self:start}
+.u{height:16px;border-bottom:1px dashed #444;font-size:10px;color:#777;position:relative}
+.dev{position:absolute;left:0;right:0;border-radius:3px;color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;text-align:center;line-height:1.1}
+button.add{font:inherit;font-size:12px;border:0;border-radius:99px;padding:5px 9px;margin:3px 3px 0 0;background:#f0e9dd;cursor:pointer}
+.r{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #f0e9dd}
+.warn{font-weight:700;margin-top:6px}
+</style></head><body>
+<h3>Rack planner</h3>
+<div class="mute">Build a 12U rack. Tap a device to add it, tap it in the rack to remove it. Watch weight, power and heat.</div>
+<div class="card wrap">
+<div class="rack" id="rack"></div>
+<div><b>Add</b><div id="adds"></div>
+<div style="margin-top:10px">
+<div class="r"><span>Space</span><b id="sp"></b></div>
+<div class="r"><span>Power</span><b id="pw"></b></div>
+<div class="r"><span>Heat</span><b id="ht"></b></div>
+<div class="r"><span>Weight</span><b id="wt"></b></div></div>
+<div class="warn" id="warn"></div></div>
+</div>
+<div class="mute">Heat: every watt used becomes heat. 1 W ≈ 3.41 BTU/h. Real numbers come from each data sheet.</div>
+<script>
+const $=s=>document.querySelector(s);
+const T=[{n:"Power conditioner / PDU",u:1,w:0,kg:4,c:"#555"},{n:"Network switch (PoE)",u:1,w:120,kg:4,c:"#0e7c7b"},{n:"DSP",u:1,w:60,kg:4,c:"#2e5e8a"},{n:"Amplifier 4-ch",u:2,w:350,kg:12,c:"#c85a22"},{n:"Video matrix / encoder",u:1,w:40,kg:3,c:"#8a4fa3"},{n:"Control processor",u:1,w:20,kg:2,c:"#6b8a2e"},{n:"Vent panel",u:1,w:0,kg:1,c:"#3a3a3a"},{n:"Blank panel",u:1,w:0,kg:0.5,c:"#3a3a3a"},{n:"Shelf + media player",u:2,w:30,kg:5,c:"#7a6a52"},{n:"UPS",u:2,w:30,kg:25,c:"#444"}];
+let items=[0,1,6,2,3].map(i=>T[i]);
+function draw(){
+ $("#adds").innerHTML=T.map((t,i)=>`<button class="add" data-a="${i}">+ ${t.n} (${t.u}U)</button>`).join("");
+ const U=12;let h="";for(let i=U;i>=1;i--)h+=`<div class="u" style="padding-left:2px">${i}</div>`;
+ $("#rack").innerHTML=`<div style="position:relative">${h}<div id="devs"></div></div>`;
+ let top=0;const used=items.reduce((a,b)=>a+b.u,0);
+ // fill from the bottom up: heavy things first in list sit lowest
+ let y=U*16;$("#devs").innerHTML=items.map((t,i)=>{y-=t.u*16;return `<div class="dev" data-r="${i}" style="top:${y}px;height:${t.u*16-2}px;background:${t.c}">${t.n}</div>`;}).join("");
+ const W=items.reduce((a,b)=>a+b.w,0),KG=items.reduce((a,b)=>a+b.kg,0);
+ $("#sp").textContent=used+" of 12U";$("#pw").textContent=W+" W ("+(W/120).toFixed(1)+" A at 120 V)";$("#ht").textContent=Math.round(W*3.412)+" BTU/h";$("#wt").textContent=KG.toFixed(0)+" kg";
+ const w=[];
+ if(used>U)w.push(["bad","Doesn't fit: over 12U."]);
+ const amps=items.map((t,i)=>[t,i]).filter(([t])=>t.n.startsWith("Amp")),hasVent=items.some(t=>t.n==="Vent panel");
+ if(amps.length&&!hasVent)w.push(["warn","Amplifiers make the most heat: add a vent panel or fan, and leave space above them."]);
+ if(amps.some(([t,i])=>i>items.length/2))w.push(["warn","Put heavy amps and UPS low in the rack, so it doesn't tip and lifting is safer."]);
+ if(W/120>12)w.push(["bad","Over 12 A continuous: a standard 15 A circuit can't carry it. Plan a dedicated circuit."]);
+ if(!items.some(t=>t.n.startsWith("Power")))w.push(["warn","Add a power conditioner or PDU so everything is fed and switched in one place."]);
+ if(!w.length)w.push(["ok","Looks like a tidy, safe rack."]);
+ $("#warn").innerHTML=w.map(([k,m])=>`<div style="color:var(--${k})">${m}</div>`).join("");
+}
+document.addEventListener("click",e=>{const a=e.target.closest("[data-a]"),r=e.target.closest("[data-r]");if(a)items.push(T[+a.dataset.a]);if(r)items.splice(+r.dataset.r,1);if(a||r)draw();});
+draw();
+</script></body></html>

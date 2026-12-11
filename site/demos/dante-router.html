@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dante routing grid</title>
+<style>
+:root{--bg:#f7f2ea;--ink:#1d1b19;--mute:#6b645b;--acc:#c85a22;--teal:#0e7c7b;--line:#e2d8c8;--ok:#2e8b57;--bad:#c0392b;--warn:#d08a1a}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);padding:12px}
+h3{margin:0 0 6px;font-size:17px}.mute{color:var(--mute);font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px;overflow-x:auto}
+table{border-collapse:collapse;font-size:12px}th,td{border:1px solid #eee5d6;text-align:center;padding:0}
+th{background:#f7f2ea;font-weight:600;padding:4px 6px}th.rx{text-align:left;white-space:nowrap}
+th.tx{writing-mode:vertical-rl;transform:rotate(180deg);height:92px;white-space:nowrap}
+td button{width:30px;height:30px;border:0;background:none;cursor:pointer;font-size:15px}
+td.on button{background:rgba(46,139,87,.15);color:var(--ok)}
+select{font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);background:#fff}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.log{font:12px ui-monospace,Menlo,monospace;background:#f7f2ea;border-radius:8px;padding:6px 8px;margin-top:6px;min-height:40px}
+</style></head><body>
+<h3>Dante routing grid</h3>
+<div class="mute">Like Dante Controller: transmitters across the top, receivers down the side. Tap a square to subscribe a receiver channel to a transmitter channel.</div>
+<div class="card" id="grid"></div>
+<div class="card">
+<div class="row"><label>Latency <select id="lat"><option value="0.25">0.25 ms</option><option value="0.5">0.5 ms</option><option value="1" selected>1 ms (default)</option><option value="2">2 ms</option><option value="5">5 ms</option></select></label>
+<label>Network <select id="hops"><option value="1">1 switch</option><option value="3" selected>3 switches</option><option value="6">6 switches, busy</option></select></label></div>
+<div id="status" style="margin-top:8px;font-weight:700"></div>
+<div class="log" id="log"></div>
+<div class="mute" style="margin-top:6px">Rule of thumb in this simulation: each switch hop and busy traffic adds delay. If audio arrives later than the latency setting, you get clicks and dropouts. Real limits depend on your devices and network.</div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const TX=[["Stage box","Mic 1"],["Stage box","Mic 2"],["Stage box","Mic 3"],["Stage box","Mic 4"],["Laptop (DVS)","Music L"],["Laptop (DVS)","Music R"],["Mixer","Main L"],["Mixer","Main R"]];
+const RX=[["Mixer","In 1"],["Mixer","In 2"],["Mixer","In 3"],["Mixer","In 4"],["Mixer","In 5"],["Mixer","In 6"],["Amp lobby","Ch A"],["Amp lobby","Ch B"],["Recorder","Rec 1"],["Recorder","Rec 2"]];
+const sub=RX.map(()=>-1);sub[0]=0;sub[1]=1;sub[6]=6;sub[7]=7;
+function draw(){
+ let h=`<table><tr><th></th>${TX.map(t=>`<th class="tx">${t[0]} · ${t[1]}</th>`).join("")}</tr>`;
+ RX.forEach((r,i)=>{h+=`<tr><th class="rx">${r[0]} · ${r[1]}</th>`+TX.map((t,j)=>`<td class="${sub[i]===j?"on":""}"><button data-r="${i}" data-t="${j}" aria-label="route">${sub[i]===j?"✓":""}</button></td>`).join("")+"</tr>";});
+ $("#grid").innerHTML=h+"</table>";
+ const flows={};RX.forEach((r,i)=>{if(sub[i]<0)return;const k=TX[sub[i]][0]+" → "+r[0];flows[k]=(flows[k]||0)+1;});
+ const lat=+$("#lat").value,hops=+$("#hops").value,need=0.08*hops+(hops>=6?0.4:0)+0.1;
+ const ok=need<=lat*0.85;
+ $("#status").textContent=ok?"✓ Audio flowing cleanly":"✗ Clicks and dropouts: latency too low for this network";$("#status").style.color=ok?"var(--ok)":"var(--bad)";
+ const n=Object.values(flows).reduce((a,v)=>a+Math.ceil(v/4),0);
+ $("#log").innerHTML=(n?Object.entries(flows).map(([k,v])=>`${k}: ${v} ch → ${Math.ceil(v/4)} unicast flow${Math.ceil(v/4)>1?"s":""}`).join("<br>"):"No subscriptions yet.")+`<br>Total unicast flows: ${n} (a unicast flow carries up to 4 channels by default; devices have a flow limit, so big sends often use multicast)`;
+}
+document.addEventListener("click",e=>{const b=e.target.closest("button[data-r]");if(!b)return;const r=+b.dataset.r,t=+b.dataset.t;sub[r]=sub[r]===t?-1:t;draw();});
+document.querySelectorAll("select").forEach(s=>s.addEventListener("input",draw));draw();
+</script></body></html>

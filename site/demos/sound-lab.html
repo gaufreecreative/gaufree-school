@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sound lab: frequency and decibels</title>
+<style>
+:root{--bg:#f7f2ea;--ink:#1d1b19;--mute:#6b645b;--acc:#c85a22;--teal:#0e7c7b;--line:#e2d8c8}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);padding:12px}
+h3{margin:0 0 6px;font-size:17px}h4{margin:0 0 4px}.mute{color:var(--mute);font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
+input[type=range]{width:100%;accent-color:var(--teal)}label{display:block;margin-top:8px;font-size:14px}
+svg{width:100%;display:block}button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:9px 12px;cursor:pointer;background:var(--teal);color:#fff}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.k{font-size:12px;color:var(--mute)}.v{font-weight:700}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.seg button{background:#f0e9dd;color:var(--ink);font-weight:600;font-size:13px}.seg button.on{background:var(--acc);color:#fff}
+</style></head><body>
+<h3>Sound lab</h3>
+<div class="mute">Turn your volume down first. Change the pitch and the level, and see what the numbers mean.</div>
+<div class="card"><h4>1. Frequency (pitch)</h4>
+<svg viewBox="0 0 320 90" id="wave"></svg>
+<label>Frequency: <b id="fv"></b></label><input type="range" id="f" min="0" max="1000" value="430">
+<div class="g"><div><div class="k">Wavelength in air</div><div class="v" id="wl"></div></div><div><div class="k">Sounds like</div><div class="v" id="like"></div></div></div>
+<div style="margin-top:8px"><button id="play">▶ Play tone</button></div>
+<div class="mute" style="margin-top:6px">Most phone and laptop speakers can't play much below 100 Hz, so the low end may be silent.</div>
+</div>
+<div class="card"><h4>2. Decibels (level)</h4>
+<label>Change: <b id="dv"></b></label><input type="range" id="d" min="-20" max="20" value="6">
+<div class="g"><div><div class="k">Sound pressure (voltage)</div><div class="v" id="pr"></div></div><div><div class="k">Power</div><div class="v" id="pw"></div></div></div>
+<div class="mute" style="margin-top:6px" id="dnote"></div>
+</div>
+<div class="card"><h4>3. Quick decibel facts</h4>
+<div class="seg" id="facts"><button data-k="0" class="on">Two speakers</button><button data-k="1">Double distance</button><button data-k="2">Twice as loud</button><button data-k="3">Just noticeable</button></div>
+<div style="margin-top:8px" id="fact"></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const freq=()=>Math.round(20*Math.pow(1000,+$("#f").value/1000));
+let ctx,osc,gain;
+function draw(){
+ const f=freq(),wl=343/f;$("#fv").textContent=f>=1000?(f/1000).toFixed(1)+" kHz":f+" Hz";
+ $("#wl").textContent=wl>=1?wl.toFixed(1)+" m":(wl*100).toFixed(1)+" cm";
+ $("#like").textContent=f<60?"Sub-bass rumble":f<250?"Bass, kick drum":f<2000?"Voice, body of instruments":f<6000?"Presence, clarity":"Air, cymbals, 'S' sounds";
+ const cyc=Math.max(1,Math.min(40,f/50));let d="";for(let x=0;x<=320;x+=1){d+=(x?"L":"M")+x+" "+(45-35*Math.sin(x/320*cyc*2*Math.PI)).toFixed(1);}
+ $("#wave").innerHTML=`<rect width="320" height="90" fill="#fbf8f2"/><line x1="0" y1="45" x2="320" y2="45" stroke="#eee"/><path d="${d}" fill="none" stroke="#0e7c7b" stroke-width="2"/>`;
+ if(osc)osc.frequency.setTargetAtTime(f,ctx.currentTime,.02);
+ const db=+$("#d").value,p=Math.pow(10,db/20),w=Math.pow(10,db/10);
+ $("#dv").textContent=(db>0?"+":"")+db+" dB";$("#pr").textContent="× "+(p<1?p.toFixed(2):p.toFixed(1));$("#pw").textContent="× "+(w<1?w.toFixed(2):w.toFixed(1));
+ $("#dnote").textContent=db===6?"+6 dB doubles the voltage or pressure. It takes 4× the amplifier power.":db===3?"+3 dB doubles the power.":db===10?"+10 dB is roughly twice as loud to our ears, and takes 10× the power.":db===0?"No change.":"Decibels are ratios: they compare one level with another.";
+ if(gain)gain.gain.setTargetAtTime(0.08*Math.min(1,p/10),ctx.currentTime,.02);
+}
+$("#play").onclick=()=>{if(osc){osc.stop();osc=null;$("#play").textContent="▶ Play tone";return;}
+ ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();osc=ctx.createOscillator();gain=ctx.createGain();osc.frequency.value=freq();gain.gain.value=0.04;osc.connect(gain);gain.connect(ctx.destination);osc.start();$("#play").textContent="■ Stop";draw();};
+const F=[["Two identical speakers playing the same thing","About +3 dB louder than one (if the sound adds in power). Not twice as loud."],["Walking twice as far from a speaker (outdoors)","About −6 dB (the inverse square law). Indoors, room reflections make the drop smaller."],["Making it sound twice as loud","About +10 dB, which needs about 10 times the amplifier power."],["The smallest change most people notice","About 1 dB in a careful test; 3 dB is clearly noticeable."]];
+function fact(k){$("#fact").innerHTML=`<b>${F[k][0]}</b><br>${F[k][1]}`;document.querySelectorAll("#facts button").forEach(b=>b.classList.toggle("on",b.dataset.k==k));}
+document.querySelectorAll("#facts button").forEach(b=>b.onclick=()=>fact(b.dataset.k));
+["#f","#d"].forEach(s=>$(s).addEventListener("input",draw));draw();fact(0);
+</script></body></html>

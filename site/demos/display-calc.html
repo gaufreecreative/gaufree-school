@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Display size planner</title>
+<style>
+:root{--bg:#f7f2ea;--ink:#1d1b19;--mute:#6b645b;--acc:#c85a22;--teal:#0e7c7b;--line:#e2d8c8;--ok:#2e8b57;--bad:#c0392b}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);padding:12px}
+h3{margin:0 0 6px;font-size:17px}.mute{color:var(--mute);font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
+input[type=range]{width:100%;accent-color:var(--teal)}label{display:block;margin-top:8px;font-size:14px}select{font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);background:#fff;width:100%}
+svg{width:100%;display:block}.big{font-size:26px;font-weight:800;color:var(--teal)}.k{font-size:12px;color:var(--mute)}
+</style></head><body>
+<h3>Display size planner</h3>
+<div class="mute">How big does the screen need to be for the person at the back of the room? Uses the classic "4/6/8" rule of thumb.</div>
+<div class="card">
+<svg viewBox="0 0 320 120" id="sv"></svg>
+<label>Farthest viewer: <b id="dv"></b></label><input type="range" id="d" min="2" max="20" step="0.5" value="6">
+<label>What will people look at?<select id="use">
+<option value="8">General viewing: video, big headings (8×)</option>
+<option value="6" selected>Reading: slides, spreadsheets at normal size (6×)</option>
+<option value="4">Detailed: small text, drawings, inspection (4×)</option></select></label>
+</div>
+<div class="card">
+<div class="k">Minimum image height</div><div id="h" style="font-weight:700"></div>
+<div class="k" style="margin-top:6px">Smallest 16:9 display (diagonal)</div><div class="big" id="diag"></div>
+<div class="mute" id="tip" style="margin-top:6px"></div>
+</div>
+<div class="mute" style="margin-top:8px">This is a rule of thumb. For real projects, AVIXA's DISCAS standard sizes images from the actual content and viewers. Also check the bottom of the image is above the heads of seated people.</div>
+<script>
+const $=s=>document.querySelector(s);
+const SIZES=[43,50,55,65,75,85,98,110,120,136,163];
+function draw(){
+ const d=+$("#d").value,k=+$("#use").value,h=d/k,diagIn=h/0.4903*39.37; // 16:9 height = 0.4903 × diagonal
+ $("#dv").textContent=d+" m ("+Math.round(d*3.281)+" ft)";
+ $("#h").textContent=(h*100).toFixed(0)+" cm ("+(h*39.37).toFixed(0)+" in) tall";
+ $("#diag").textContent=Math.ceil(diagIn)+'"';
+ const fit=SIZES.find(s=>s>=diagIn);
+ $("#tip").textContent=fit?(fit<=98?`A ${fit}" flat panel works. `:`A ${fit}" class needs an LED wall or a large panel. `)+(diagIn>98?"Consider a projector or LED video wall.":""):"Bigger than common panels: use a projector or an LED video wall, or two displays.";
+ const sc=280/20,w=Math.min(60,h*16/9*9),hh=Math.min(70,h*9);
+ $("#sv").innerHTML=`<rect width="320" height="120" fill="#fbf8f2"/><rect x="10" y="${60-hh/2}" width="6" height="${hh}" fill="#1d1b19"/><text x="20" y="18" font-size="10" fill="#6b645b">screen</text>`+
+ [...Array(Math.floor(d/1.2))].map((_,i)=>`<circle cx="${30+(i+1)*1.2*sc}" cy="70" r="5" fill="#c9bba5"/>`).join("")+
+ `<circle cx="${20+d*sc}" cy="70" r="7" fill="#c85a22"/><text x="${20+d*sc}" y="92" text-anchor="middle" font-size="10" fill="#c85a22">back row</text><line x1="16" y1="104" x2="${20+d*sc}" y2="104" stroke="#0e7c7b"/><text x="${(20+d*sc)/2}" y="116" text-anchor="middle" font-size="10" fill="#0e7c7b">${d} m</text>`;
+}
+document.querySelectorAll("input,select").forEach(e=>e.addEventListener("input",draw));draw();
+</script></body></html>
