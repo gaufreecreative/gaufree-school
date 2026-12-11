@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vocal placement simulator</title>
+<style>
+:root{--bg:#f7f2ea;--ink:#1d1b19;--mute:#6b645b;--acc:#c85a22;--teal:#0e7c7b;--line:#e2d8c8;--ok:#2e8b57;--warn:#d08a1a;--bad:#c0392b}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);padding:12px}
+h3{margin:0 0 6px;font-size:17px}.mute{color:var(--mute);font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
+input[type=range]{width:100%;accent-color:var(--teal)}
+label{display:flex;gap:8px;align-items:center;margin-top:8px}
+svg{width:100%;display:block}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.k{font-size:12px;color:var(--mute)}.v{font-weight:700}
+.bar{height:10px;background:#eee;border-radius:5px;overflow:hidden;margin-top:4px}.bar i{display:block;height:100%}
+.verdict{font-weight:600}
+</style></head><body>
+<h3>Vocal placement simulator</h3>
+<div class="mute">Move the singer closer or further from a cardioid condenser and see what changes. Numbers are relative to a singer 20 cm away.</div>
+<div class="card"><svg viewBox="0 0 340 110" id="sv"></svg>
+<label>Distance: <b id="dv">20 cm</b></label><input type="range" id="d" min="3" max="80" value="20">
+<label><input type="checkbox" id="pf" checked> Pop filter in front of the mic</label>
+<label><input type="checkbox" id="ang"> Aim the mic slightly off the mouth (toward the nose or chin)</label>
+<label><input type="checkbox" id="trt"> Absorbers on the wall behind the singer</label></div>
+<div class="card g">
+ <div><div class="k">Direct voice level</div><div class="v" id="lv"></div><div class="bar"><i id="bl" style="background:var(--teal)"></i></div></div>
+ <div><div class="k">Bass boost (proximity effect)</div><div class="v" id="bv"></div><div class="bar"><i id="bb" style="background:var(--warn)"></i></div></div>
+ <div><div class="k">Room sound in the recording</div><div class="v" id="rv"></div><div class="bar"><i id="br" style="background:var(--acc)"></i></div></div>
+ <div><div class="k">Plosive risk (P, B pops)</div><div class="v" id="pv"></div><div class="bar"><i id="bp" style="background:var(--bad)"></i></div></div>
+</div>
+<div class="card verdict" id="vd"></div>
+<script>
+const $=id=>document.getElementById(id);
+function lvlLabel(x,arr){return arr[Math.min(arr.length-1,Math.floor(x*arr.length))]}
+function draw(d,pf,ang){const sx=40+Math.min(260,(d/80)*260);const sv=$("sv");
+ sv.innerHTML=`<line x1="20" y1="95" x2="330" y2="95" stroke="#ddd"/>
+ <g transform="translate(${310},55)"><rect x="-8" y="-20" width="16" height="34" rx="8" fill="#333" transform="rotate(${ang?-15:0})"/><line x1="0" y1="14" x2="0" y2="40" stroke="#333" stroke-width="3"/></g>
+ ${pf?`<ellipse cx="${310-24}" cy="50" rx="3" ry="16" fill="none" stroke="#0e7c7b" stroke-width="3" stroke-dasharray="2 2"/>`:""}
+ <text x="${310-(310-40)*(1-Math.min(1,d/80))- (d<8?0:0)}" y="62" font-size="34" text-anchor="middle">🧑‍🎤</text>
+ <text x="170" y="20" font-size="11" fill="#888" text-anchor="middle">${d} cm</text>`;
+ // position singer by distance
+ const x=310-30-(d/80)*240;sv.querySelector("text").setAttribute("x",x)}
+function upd(){const d=+$("d").value,pf=$("pf").checked,ang=$("ang").checked,trt=$("trt").checked;
+ $("dv").textContent=d+" cm";draw(d,pf,ang);
+ const lv=20*Math.log10(20/d);$("lv").textContent=(lv>0?"+":"")+lv.toFixed(1)+" dB";$("bl").style.width=Math.max(5,Math.min(100,50+lv*2.5))+"%";
+ // proximity effect: qualitative, grows strongly under ~15 cm (cardioid)
+ const prox=Math.max(0,Math.min(1,(30-d)/27));$("bv").textContent=lvlLabel(prox,["None","Slight","Noticeable","Strong","Very strong"]);$("bb").style.width=prox*100+"%";
+ // room: direct falls with distance, reverberant field stays similar
+ let room=Math.max(0,Math.min(1,(d-5)/70));if(trt)room*=.6;$("rv").textContent=lvlLabel(room,["Very dry","Dry","Some room","Roomy","Very roomy"]);$("br").style.width=room*100+"%";
+ let pl=Math.max(0,Math.min(1,(18-d)/15));if(pf)pl*=.35;if(ang)pl*=.6;$("pv").textContent=lvlLabel(pl,["Low","Low","Medium","High","Very high"]);$("bp").style.width=pl*100+"%";
+ let v;if(d<8&&!pf)v="❌ Too close with no pop filter: expect pops on P and B, boomy bass and big level jumps when the singer moves.";
+ else if(d<10)v="⚠️ Close and intimate. Fine for a breathy, upfront sound, but watch the bass build-up and level changes as the singer moves.";
+ else if(d<=28)v="✅ Sweet spot for most vocals (about 15–25 cm): clear and present, with controlled bass and little room sound."+(pf?"":" Add a pop filter.");
+ else if(d<=45)v="⚠️ Getting distant: more room sound and a thinner tone. OK in a good-sounding, treated room.";
+ else v="❌ Too far for a dry vocal: the room dominates, and you can't remove it later.";
+ $("vd").textContent=v}
+["d","pf","ang","trt"].forEach(i=>$(i).addEventListener("input",upd));upd();
+</script></body></html>

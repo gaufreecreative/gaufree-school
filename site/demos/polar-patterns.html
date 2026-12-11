@@ -1,0 +1,76 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Polar pattern explorer</title>
+<style>
+:root{--bg:#f7f2ea;--ink:#1d1b19;--mute:#6b645b;--acc:#c85a22;--teal:#0e7c7b;--line:#e2d8c8}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);padding:12px}
+h3{margin:0 0 6px;font-size:17px}.mute{color:var(--mute);font-size:13px}
+.pats{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pats button,.btn{font:inherit;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;min-height:38px;cursor:pointer}
+.pats button.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+svg{width:100%;max-width:420px;display:block;margin:0 auto;touch-action:none;background:#fff;border-radius:16px;border:1px solid var(--line)}
+.meters{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.m{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.bar{height:12px;background:#eee;border-radius:6px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--teal);width:0}
+.m.noise .bar i{background:var(--acc)}
+.big{font-size:20px;font-weight:700}
+.facts{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-top:10px;font-size:14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+</style></head><body>
+<h3>Polar pattern explorer</h3>
+<div class="mute">The mic points up (0°). Drag the 🎤 singer and the 🔊 noise around it. Pick a pattern and watch how much of each one the mic picks up.</div>
+<div class="pats" id="pats"></div>
+<svg id="sv" viewBox="-160 -160 320 320" aria-label="Polar plot"></svg>
+<div class="meters">
+ <div class="m"><div class="mute">🎤 Singer pickup</div><div class="big" id="vs">0 dB</div><div class="bar"><i id="bs"></i></div></div>
+ <div class="m noise"><div class="mute">🔊 Noise pickup</div><div class="big" id="vn">0 dB</div><div class="bar"><i id="bn"></i></div></div>
+</div>
+<div class="facts" id="facts"></div>
+<div class="row"><button class="btn" id="hear">▶ Hear it</button><span class="mute" id="hearnote">Plays a hum for the singer and hiss for the noise, at the levels the mic would capture. Use headphones, keep the volume low.</span></div>
+<script>
+// First-order patterns: sensitivity = A + B*cos(theta)
+const P={omni:{n:"Omni",A:1,B:0,null:"none (picks up all around)",rej:"0 dB",use:"Room sound, choirs, a great vocal booth. No proximity effect."},
+cardioid:{n:"Cardioid",A:.5,B:.5,null:"180° (directly behind)",rej:"rear fully rejected",use:"The go-to for vocals: rejects what's behind the mic."},
+super:{n:"Supercardioid",A:.37,B:.63,null:"about 126° each side",rej:"rear lobe about −11.7 dB",use:"Tighter than cardioid, but a small lobe behind. Common on live stages."},
+hyper:{n:"Hypercardioid",A:.25,B:.75,null:"about 110° each side",rej:"rear lobe about −6 dB",use:"Tightest front pickup of the cardioids, with a bigger rear lobe."},
+fig8:{n:"Figure-8",A:0,B:1,null:"90° (both sides)",rej:"rear picks up fully, opposite polarity",use:"Front and back equally, sides silent. Ribbons are often figure-8. Great for two singers facing each other."}};
+let cur="cardioid";const pos={s:{a:0,r:90},n:{a:180,r:110}};
+const sv=document.getElementById("sv");
+const ns="http://www.w3.org/2000/svg";
+function el(t,a,p){const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);(p||sv).appendChild(e);return e}
+function sens(a){const p=P[cur];return p.A+p.B*Math.cos(a*Math.PI/180)}
+function db(x){x=Math.abs(x);return x<1e-3?-60:Math.max(-60,20*Math.log10(x))}
+function xy(a,r){const t=(a-90)*Math.PI/180;return [r*Math.cos(t),r*Math.sin(t)]}
+function draw(){sv.innerHTML="";
+ [30,60,90,120,150].forEach(r=>el("circle",{cx:0,cy:0,r,fill:"none",stroke:"#eee"}));
+ for(let a=0;a<360;a+=30){const [x,y]=xy(a,150);el("line",{x1:0,y1:0,x2:x,y2:y,stroke:"#f0f0f0"});const [tx,ty]=xy(a,138);if(a%90===0){const t=el("text",{x:tx,y:ty+4,"text-anchor":"middle","font-size":10,fill:"#999"});t.textContent=a+"°"}}
+ let d="",d2="";for(let a=0;a<=360;a+=2){const s=sens(a);const r=Math.abs(s)*120;const [x,y]=xy(a,r);const seg=(a?"L":"M")+x.toFixed(1)+" "+y.toFixed(1);if(s>=0)d+=seg;else d2+=seg}
+ el("path",{d,fill:"rgba(14,124,123,.15)",stroke:"#0e7c7b","stroke-width":2.5});
+ if(cur!=="cardioid"&&cur!=="omni")el("path",{d:d2,fill:"rgba(200,90,34,.12)",stroke:"#c85a22","stroke-width":2,"stroke-dasharray":"5 4"});
+ el("rect",{x:-6,y:-14,width:12,height:24,rx:6,fill:"#333"});el("line",{x1:0,y1:10,x2:0,y2:22,stroke:"#333","stroke-width":3});
+ const t=el("text",{x:0,y:-148,"text-anchor":"middle","font-size":10,fill:"#0e7c7b"});t.textContent="front";
+ ["s","n"].forEach(k=>{const [x,y]=xy(pos[k].a,pos[k].r);const g=el("g",{transform:`translate(${x},${y})`,style:"cursor:grab"});el("circle",{r:17,fill:k==="s"?"#fff":"#fff3ea",stroke:k==="s"?"#0e7c7b":"#c85a22","stroke-width":2},g);const e=el("text",{y:6,"text-anchor":"middle","font-size":17},g);e.textContent=k==="s"?"🎤":"🔊";g.addEventListener("pointerdown",ev=>{drag=k;sv.setPointerCapture(ev.pointerId)})});
+ update()}
+let drag=null;
+sv.addEventListener("pointermove",ev=>{if(!drag)return;const pt=sv.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;const p=pt.matrixTransform(sv.getScreenCTM().inverse());let a=Math.atan2(p.y,p.x)*180/Math.PI+90;if(a<0)a+=360;pos[drag]={a:Math.round(a),r:Math.min(140,Math.max(45,Math.hypot(p.x,p.y)))};draw()});
+sv.addEventListener("pointerup",()=>drag=null);
+function lvl(k){// angle pickup + distance (inverse square, relative to radius 90)
+ return db(sens(pos[k].a))+20*Math.log10(90/pos[k].r)}
+function update(){const ls=lvl("s"),ln=lvl("n");
+ const f=(v)=>(v<=-59?"silent":(v>0?"+":"")+v.toFixed(1)+" dB");
+ document.getElementById("vs").textContent=f(ls);document.getElementById("vn").textContent=f(ln);
+ document.getElementById("bs").style.width=Math.max(0,Math.min(100,(ls+40)*2.5))+"%";document.getElementById("bn").style.width=Math.max(0,Math.min(100,(ln+40)*2.5))+"%";
+ const p=P[cur];const pol=sens(pos.n.a)<0?" The noise is in the rear lobe, so it's captured with flipped polarity.":"";
+ document.getElementById("facts").innerHTML=`<b>${p.n}</b>: null at ${p.null}; ${p.rej}.<br>${p.use}${pol}<br><span class="mute">Singer is ${(ls-ln).toFixed(1)} dB louder than the noise in this mic.</span>`;
+ if(ctx){gS.gain.value=Math.pow(10,ls/20)*.15;gN.gain.value=Math.pow(10,ln/20)*.15}}
+const pb=document.getElementById("pats");Object.keys(P).forEach(k=>{const b=document.createElement("button");b.textContent=P[k].n;b.onclick=()=>{cur=k;[...pb.children].forEach(c=>c.classList.toggle("on",c===b));draw()};if(k===cur)b.classList.add("on");pb.appendChild(b)});
+let ctx=null,gS,gN;
+document.getElementById("hear").onclick=function(){
+ if(ctx){ctx.close();ctx=null;this.textContent="▶ Hear it";return}
+ try{ctx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){document.getElementById("hearnote").textContent="Sound isn't available here.";return}
+ gS=ctx.createGain();gN=ctx.createGain();gS.connect(ctx.destination);gN.connect(ctx.destination);
+ const o=ctx.createOscillator();o.type="sawtooth";o.frequency.value=196;const lp=ctx.createBiquadFilter();lp.type="lowpass";lp.frequency.value=1200;o.connect(lp);lp.connect(gS);o.start();
+ const buf=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);const d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ const src=ctx.createBufferSource();src.buffer=buf;src.loop=true;const hp=ctx.createBiquadFilter();hp.type="highpass";hp.frequency.value=2000;src.connect(hp);hp.connect(gN);src.start();
+ this.textContent="■ Stop";update()};
+draw();
+</script></body></html>

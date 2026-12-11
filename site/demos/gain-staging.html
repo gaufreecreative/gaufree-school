@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gain staging meter</title>
+<style>
+:root{--bg:#f7f2ea;--ink:#1d1b19;--mute:#6b645b;--teal:#0e7c7b;--line:#e2d8c8}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);padding:12px}
+h3{margin:0 0 6px;font-size:17px}.mute{color:var(--mute);font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
+input[type=range]{width:100%;accent-color:var(--teal)}
+.meter{position:relative;height:34px;border-radius:8px;overflow:hidden;background:linear-gradient(90deg,#d9e7e6 0 66.6%,#cfe8cf 66.6% 86.6%,#f6e0b5 86.6% 96.6%,#f3c1b9 96.6%)}
+.fill{position:absolute;left:0;top:0;bottom:0;background:rgba(14,124,123,.85);width:0}
+.peak{position:absolute;top:0;bottom:0;width:3px;background:#111}
+.clip{position:absolute;right:4px;top:4px;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:700;background:#ddd;color:#777}
+.clip.on{background:#c0392b;color:#fff}
+.scale{position:relative;height:16px;font-size:11px;color:var(--mute);margin-top:2px}.scale span{position:absolute;transform:translateX(-50%);white-space:nowrap}.scale span:first-child{transform:none}.scale span:last-child{transform:translateX(-100%)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;min-height:38px;cursor:pointer}
+button.p{background:var(--teal);color:#fff;border-color:var(--teal)}
+.v{font-weight:700}
+</style></head><body>
+<h3>Gain staging meter</h3>
+<div class="mute">Meter in dBFS (0 = the digital maximum). Press Sing, then set the preamp gain so the loudest parts peak in the green zone. Then press "Big chorus!" and see if you left enough headroom.</div>
+<div class="card">
+ <div class="meter"><div class="fill" id="f"></div><div class="peak" id="pk"></div><div class="clip" id="cl">CLIP</div></div>
+ <div class="scale"><span style="left:0">−60</span><span style="left:20%">−40</span><span style="left:66.6%">−18</span><span style="left:86.6%">−6</span><span style="left:100%">0</span></div>
+ <p style="margin:8px 0 0">Preamp gain: <span class="v" id="gv"></span></p>
+ <input type="range" id="g" min="10" max="65" value="30">
+ <div class="row"><button class="p" id="go">▶ Sing</button><button id="ch">🎶 Big chorus!</button><button id="rs">Reset clip</button></div>
+</div>
+<div class="card"><div>Highest peak: <span class="v" id="hp">–</span></div><div id="msg" style="margin-top:6px"></div></div>
+<script>
+const $=id=>document.getElementById(id);
+// map dBFS (-60..0) to meter %, using the scale marks positions
+function pct(db){const pts=[[-60,0],[-40,20],[-18,66.6],[-6,86.6],[-2,96.6],[0,100]];db=Math.max(-60,Math.min(0,db));for(let i=1;i<pts.length;i++){if(db<=pts[i][0]){const[a,pa]=pts[i-1],[b,pb]=pts[i];return pa+(db-a)/(b-a)*(pb-pa)}}return 100}
+let run=false,t=0,hold=-99,chorus=0,clipped=false,noiseShown=false;
+const gain=()=>+$("g").value;$("gv").textContent=gain()+" dB";
+$("g").oninput=()=>{$("gv").textContent=gain()+" dB"};
+// singer at the mic: voice envelope around -58 dBFS before gain (illustrative), phrases with louder moments
+function voice(t){const phrase=Math.sin(t*0.9)>-.3?1:0;const syll=.5+.5*Math.abs(Math.sin(t*6.3))*Math.abs(Math.sin(t*2.1+1));return phrase?(-58+syll*14+chorus):-90}
+function tick(){if(!run)return;t+=.05;chorus=Math.max(0,chorus-.03);
+ let lv=voice(t)+gain();const noise=-118+gain();if(lv<noise)lv=noise; // preamp/noise floor (illustrative)
+ const out=Math.min(0,lv);if(lv>=0){clipped=true}
+ hold=Math.max(hold-.15,out);$("f").style.width=pct(out)+"%";$("pk").style.left=pct(hold)+"%";$("cl").classList.toggle("on",clipped);
+ const top=Math.max(+($("hp").dataset.v||-99),out);$("hp").dataset.v=top;$("hp").textContent=top<=-59?"–":top.toFixed(1)+" dBFS";
+ let m;if(clipped)m="❌ Clipped. Anything over 0 dBFS is cut off and distorted, and you can't fix it later. Turn the gain down and record again.";
+ else if(top>-6)m="⚠️ Peaks above −6 dBFS. It's working, but there's little headroom left if the singer gets louder.";
+ else if(top>=-18)m="✅ Good. Peaks between about −18 and −6 dBFS leave plenty of headroom in 24-bit recording.";
+ else if(top>-35)m="Fine, a little low. 24-bit has room to spare, so you could raise the gain a bit.";
+ else m="⚠️ Very low. You'd have to turn it up a lot later, which brings up the preamp hiss and the room noise with it.";
+ $("msg").textContent=m;requestAnimationFrame(tick)}
+$("go").onclick=function(){run=!run;this.textContent=run?"■ Stop":"▶ Sing";if(run)tick()};
+$("ch").onclick=()=>{chorus=10;if(!run){run=true;$("go").textContent="■ Stop";tick()}};
+$("rs").onclick=()=>{clipped=false;$("hp").dataset.v=-99;$("hp").textContent="–";hold=-99};
+</script></body></html>
