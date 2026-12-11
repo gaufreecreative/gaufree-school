@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart home demo</title>
+<meta name="claude:search" content="An interactive pretend living room where on-screen buttons control smart devices. Tap to turn the TV on, open or close the blinds, dim the lights, play music and set the thermostat, or run one-tap scenes like Movie night. A Play demo button walks through every device with captions, ready to screen record. Works like a smart home app or remote control.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly product demo, calm and confident, like a shipped smart-home app
+   IDEA: a living room you control from a phone remote; the room answers every tap
+   PICTURE: an illustrated room (window + blinds, TV, pendant lamp, speaker, thermostat) that changes live
+   COLOUR and TYPE: warm clay walls, walnut floor, deep teal accent, light on dark controls; Manrope
+   LAYOUT: room on top, scene buttons, then device cards; side by side above 980px */
+:root{color-scheme:light dark;--bg:light-dark(#f6f1ea,#14161a);--ink:light-dark(#1d1b19,#eeeae4);--card:light-dark(#fff,#1f2227);--line:light-dark(#e4dccf,#2f333a);--mute:light-dark(#6b645b,#a39d94);--acc:#0e7c7b;--acc2:light-dark(#0b6463,#5fd0cb)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,40px) max(4vw,14px)}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+.sub{margin:0 0 18px;color:var(--mute);max-width:62ch}
+.grid{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:980px){.grid{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start}.stage{position:sticky;top:16px}}
+.room{position:relative;border-radius:20px;overflow:hidden;background:#2b2520;box-shadow:0 20px 40px -24px #0008}
+.room svg{display:block;width:100%;height:auto}
+.cap{position:absolute;left:12px;right:12px;bottom:12px;background:#111c;color:#fff;border-radius:12px;padding:10px 14px;font-weight:600;font-size:15px;opacity:0;transform:translateY(8px);transition:.35s}
+.cap.show{opacity:1;transform:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0}
+button{font:inherit;cursor:pointer;border-radius:14px;min-height:44px;padding:10px 16px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.play{background:var(--acc);color:#fff;border-color:var(--acc)}
+.scene{flex:1 1 140px}
+.cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.card h2{font-size:17px;margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.state{font-size:14px;color:var(--mute);margin:2px 0 10px;font-weight:600}
+.tg{width:64px;height:36px;min-height:36px;padding:0;border-radius:99px;position:relative;background:light-dark(#d8d0c4,#3a3f47);border:0;flex:none}
+.tg::after{content:"";position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;background:#fff;transition:.25s;box-shadow:0 1px 3px #0004}
+.tg[aria-pressed=true]{background:var(--acc)}.tg[aria-pressed=true]::after{left:32px}
+input[type=range]{width:100%;accent-color:var(--acc);height:36px}
+.step{display:flex;gap:10px;align-items:center}.step button{flex:1}
+.step b{font-size:28px;min-width:3.2em;text-align:center;white-space:nowrap}
+.log{margin-top:18px}
+.log h2{font-size:17px;margin:0 0 8px}
+.log ol{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:220px;overflow:auto}
+.log li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px}
+.log time{color:var(--mute);margin-right:6px;white-space:nowrap}
+.how{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.how h2{font-size:20px;margin:0 0 6px}.how p{margin:6px 0;max-width:70ch}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+/* scene animation */
+#blind{transform-box:fill-box;transform-origin:top;transition:transform 1.6s cubic-bezier(.6,0,.3,1)}
+#dim,#cone,#tvglow,#screenOn,#waves,#lampbulb{transition:opacity .8s}
+#screenOn .pan{animation:pan 9s linear infinite}
+@keyframes pan{to{transform:translateX(-300px)}}
+#waves path{animation:pulse 1.2s ease-out infinite;transform-box:fill-box;transform-origin:left center}
+#waves path:nth-child(2){animation-delay:.4s}#waves path:nth-child(3){animation-delay:.8s}
+@keyframes pulse{0%{opacity:0;transform:scale(.6)}40%{opacity:1}100%{opacity:0;transform:scale(1.3)}}
+.tap{animation:tap .5s}@keyframes tap{50%{filter:brightness(1.6)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Control the room from one screen</h1>
+<p class="sub">Tap any button and the room responds, the same way a smart home app sends a command to a real TV, blind or light. Press Play demo to watch it run on its own.</p>
+<div class="grid">
+<div class="stage">
+<div class="room" id="room">
+<svg viewBox="0 0 800 500" role="img" aria-label="Illustrated living room with a window and blinds, a TV, a hanging lamp, a speaker and a thermostat">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc6e8"/><stop offset=".7" stop-color="#cfe9f1"/><stop offset="1" stop-color="#f7dcb4"/></linearGradient>
+<linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9a27f"/><stop offset="1" stop-color="#c98a66"/></linearGradient>
+<linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a4b2e"/><stop offset="1" stop-color="#5a3420"/></linearGradient>
+<linearGradient id="tvs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7a59"/><stop offset=".5" stop-color="#ffb35c"/><stop offset="1" stop-color="#6a4bd6"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#9fd8ff" stop-opacity=".55"/><stop offset="1" stop-color="#9fd8ff" stop-opacity="0"/></radialGradient>
+<linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2c4" stop-opacity=".75"/><stop offset="1" stop-color="#fff2c4" stop-opacity="0"/></linearGradient>
+<pattern id="slats" width="10" height="16" patternUnits="userSpaceOnUse"><rect width="10" height="16" fill="#efe6d8"/><rect y="13" width="10" height="3" fill="#cdbfa9"/></pattern>
+<clipPath id="win"><rect x="70" y="70" width="230" height="220"/></clipPath>
+<clipPath id="scr"><rect x="452" y="132" width="276" height="152" rx="4"/></clipPath>
+</defs>
+<rect width="800" height="380" fill="url(#wall)"/>
+<rect y="380" width="800" height="120" fill="url(#floor)"/>
+<rect y="372" width="800" height="10" fill="#efe2d2"/>
+<g opacity=".18" stroke="#2b1a10"><path d="M0 420H800M0 460H800"/><path d="M120 382v38M330 420v40M560 382v38M700 420v40M240 460v40M520 460v40"/></g>
+<!-- window -->
+<rect x="58" y="58" width="254" height="244" rx="6" fill="#f3ece2"/>
+<g clip-path="url(#win)">
+<rect x="70" y="70" width="230" height="220" fill="url(#sky)"/>
+<circle cx="245" cy="120" r="26" fill="#fff4c8"/>
+<path d="M70 260q40-40 80-10t80-20 70 10v50H70z" fill="#6fa58a"/>
+<path d="M70 275q60-25 120 0t110-5v20H70z" fill="#4f8a6d"/>
+<g id="blind"><rect x="70" y="70" width="230" height="220" fill="url(#slats)"/></g>
+</g>
+<path d="M185 70v220M70 180h230" stroke="#f3ece2" stroke-width="8"/>
+<rect x="50" y="300" width="270" height="12" rx="3" fill="#efe2d2"/>
+<!-- daylight on floor -->
+<path id="sun" d="M90 382h200l90 118H140z" fill="#fff3cf" opacity=".25" style="transition:opacity 1.6s"/>
+<!-- thermostat -->
+<g transform="translate(355 210)"><circle r="30" fill="#f7f3ee" stroke="#00000022"/><circle id="tring" r="24" fill="none" stroke="#e8823a" stroke-width="4" style="transition:stroke .4s"/><text id="ttext" y="7" text-anchor="middle" font-family="Manrope,sans-serif" font-weight="800" font-size="18" fill="#222">21°</text></g>
+<!-- TV -->
+<rect x="440" y="120" width="300" height="176" rx="10" fill="#141414"/>
+<rect x="452" y="132" width="276" height="152" rx="4" fill="#0b0b0c"/>
+<g id="screenOn" opacity="0" clip-path="url(#scr)">
+<rect x="452" y="132" width="276" height="152" fill="url(#tvs)"/>
+<g class="pan"><g id="hills" fill="#2a1b4a" opacity=".85"><path d="M452 284l60-60 50 40 70-70 80 90 70-60 60 60 80-70 70 70v0z"/></g></g>
+<circle cx="640" cy="185" r="22" fill="#fff1c9"/>
+<text x="466" y="152" font-family="Manrope,sans-serif" font-size="12" font-weight="800" fill="#fff">CH 4 · LIVE</text>
+</g>
+<rect x="580" y="296" width="20" height="16" fill="#222"/>
+<rect x="470" y="312" width="240" height="56" rx="6" fill="#3d2a1e"/><rect x="470" y="312" width="240" height="6" fill="#5a3f2c"/>
+<circle id="tvled" cx="728" cy="290" r="2.5" fill="#c33"/>
+<!-- speaker -->
+<rect x="740" y="250" width="40" height="120" rx="8" fill="#2a2a2e"/><circle cx="760" cy="285" r="10" fill="#444"/><circle cx="760" cy="330" r="14" fill="#444"/>
+<g id="waves" opacity="0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M725 300q-12 15 0 30"/><path d="M713 292q-20 23 0 46"/><path d="M701 284q-28 31 0 62"/></g>
+<!-- sofa -->
+<rect x="90" y="360" width="250" height="70" rx="16" fill="#25566a"/><rect x="80" y="340" width="40" height="90" rx="14" fill="#1e4757"/><rect x="310" y="340" width="40" height="90" rx="14" fill="#1e4757"/><rect x="110" y="320" width="210" height="52" rx="14" fill="#2f6a80"/>
+<!-- lamp -->
+<path d="M400 0v80" stroke="#222" stroke-width="2"/>
+<path id="cone" d="M380 106L420 106 560 500H240z" fill="url(#beam)" opacity="0"/>
+<path d="M370 106q30-40 60 0z" fill="#1c3b46"/>
+<ellipse id="lampbulb" cx="400" cy="106" rx="12" ry="5" fill="#fff4c8" opacity="0"/>
+<!-- darkness + tv glow -->
+<rect id="dim" width="800" height="500" fill="#0b1020" opacity="0" pointer-events="none"/>
+<ellipse id="tvglow" cx="590" cy="260" rx="330" ry="220" fill="url(#glow)" opacity="0" pointer-events="none"/>
+</svg>
+<div class="cap" id="cap" aria-live="polite"></div>
+</div>
+<div class="row">
+<button class="play" id="play">Play demo</button>
+<button class="scene" data-scene="movie">Movie night</button>
+<button class="scene" data-scene="morning">Good morning</button>
+<button class="scene" data-scene="off">All off</button>
+</div>
+</div>
+<div>
+<div class="cards">
+<div class="card"><h2>TV <button class="tg" id="tv" aria-pressed="false" aria-label="TV power"></button></h2><p class="state" id="tvS">Off</p></div>
+<div class="card"><h2>Blinds</h2><p class="state" id="blS">Closed</p><input type="range" id="bl" min="0" max="100" step="5" value="0" aria-label="Blinds open percent"><div class="row" style="margin-top:6px"><button data-bl="100" style="flex:1">Open</button><button data-bl="0" style="flex:1">Close</button></div></div>
+<div class="card"><h2>Lights <button class="tg" id="lt" aria-pressed="false" aria-label="Lights power"></button></h2><p class="state" id="ltS">Off</p><input type="range" id="lv" min="10" max="100" step="5" value="80" aria-label="Brightness"></div>
+<div class="card"><h2>Music <button class="tg" id="mu" aria-pressed="false" aria-label="Speaker play"></button></h2><p class="state" id="muS">Paused</p></div>
+<div class="card"><h2>Thermostat</h2><p class="state" id="thS">Heating to 21°C</p><div class="step"><button id="tdn" aria-label="Lower temperature">Cooler</button><b id="tv2">21°</b><button id="tup" aria-label="Raise temperature">Warmer</button></div></div>
+</div>
+<div class="log"><h2>What the app sent</h2><ol id="log"></ol></div>
+</div>
+</div>
+<div class="how">
+<h2>How this works in a real home</h2>
+<p>Each button sends a short command, such as "TV power on", over the internet to a smart home hub or the device maker's cloud. The hub passes it to the TV, blind motor or light, which answers back so the app can show the new state.</p>
+<p>A real version would connect these same buttons to a platform such as Home Assistant, SmartThings or a Control4 system. In this demo the room is drawn on screen, so nothing outside the page is controlled.</p>
+</div>
+<p class="note">Demo only. No real devices are connected.</p>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const S={tv:false,bl:0,lt:false,lv:80,mu:false,t:21};
+const log=(dev,msg)=>{const d=new Date(),t=d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'});const li=document.createElement('li');const tm=document.createElement('time');tm.textContent=t;li.append(tm,`${dev}: ${msg} `);const ok=document.createElement('b');ok.textContent='· done';ok.style.color='var(--acc2)';li.append(ok);$('log').prepend(li);while($('log').children.length>30)$('log').lastChild.remove()};
+const render=()=>{
+ $('blind').style.transform=`scaleY(${Math.max(.04,1-S.bl/100)})`;
+ $('sun').style.opacity=(.3*S.bl/100).toFixed(2);
+ const light=(S.lt?S.lv/100:0)+S.bl/100*.75+(S.tv?.12:0);
+ $('dim').style.opacity=(.72*Math.max(0,1-light)).toFixed(2);
+ $('cone').style.opacity=S.lt?(.35+.65*S.lv/100).toFixed(2):0;
+ $('lampbulb').style.opacity=S.lt?1:0;
+ $('screenOn').style.opacity=S.tv?1:0;$('tvglow').style.opacity=S.tv?.9:0;$('tvled').setAttribute('fill',S.tv?'#3c6':'#c33');
+ $('waves').style.opacity=S.mu?1:0;
+ $('ttext').textContent=$('tv2').textContent=S.t+'°';
+ $('tring').setAttribute('stroke',S.t>=21?'#e8823a':'#3b8fd9');
+ $('tv').setAttribute('aria-pressed',S.tv);$('lt').setAttribute('aria-pressed',S.lt);$('mu').setAttribute('aria-pressed',S.mu);
+ $('tvS').textContent=S.tv?'On · Channel 4':'Off';
+ $('blS').textContent=S.bl===0?'Closed':S.bl===100?'Fully open':S.bl+'% open';
+ $('ltS').textContent=S.lt?S.lv+'% brightness':'Off';
+ $('muS').textContent=S.mu?'Playing · Living room':'Paused';
+ $('thS').textContent=(S.t>=21?'Heating':'Cooling')+' to '+S.t+'°C';
+ $('bl').value=S.bl;$('lv').value=S.lv;
+};
+const flash=el=>{el.classList.remove('tap');void el.offsetWidth;el.classList.add('tap')};
+const set={
+ tv:v=>{S.tv=v;log('TV',v?'power on':'power off')},
+ bl:v=>{S.bl=v;log('Blinds',v===0?'close':v===100?'open':'move to '+v+'%')},
+ lt:v=>{S.lt=v;log('Lights',v?'on at '+S.lv+'%':'off')},
+ lv:v=>{S.lv=v;S.lt=true;log('Lights','brightness '+v+'%')},
+ mu:v=>{S.mu=v;log('Speaker',v?'play':'pause')},
+ t:v=>{S.t=Math.min(28,Math.max(16,v));log('Thermostat','set to '+S.t+'°C')}
+};
+const act=(k,v,el)=>{set[k](v);render();if(el)flash(el)};
+$('tv').onclick=e=>act('tv',!S.tv,e.currentTarget);
+$('lt').onclick=e=>act('lt',!S.lt,e.currentTarget);
+$('mu').onclick=e=>act('mu',!S.mu,e.currentTarget);
+$('bl').onchange=e=>act('bl',+e.target.value);
+$('lv').onchange=e=>act('lv',+e.target.value);
+document.querySelectorAll('[data-bl]').forEach(b=>b.onclick=()=>act('bl',+b.dataset.bl,b));
+$('tup').onclick=e=>act('t',S.t+1,e.currentTarget);$('tdn').onclick=e=>act('t',S.t-1,e.currentTarget);
+const scenes={
+ movie:{name:'Movie night',v:{tv:true,bl:0,lt:true,lv:20,mu:false}},
+ morning:{name:'Good morning',v:{tv:false,bl:100,lt:false,mu:true,t:21}},
+ off:{name:'All off',v:{tv:false,bl:0,lt:false,mu:false}}
+};
+const runScene=(k)=>{const sc=scenes[k].v;log('Scene',scenes[k].name);Object.assign(S,sc);render()};
+document.querySelectorAll('[data-scene]').forEach(b=>b.onclick=()=>{runScene(b.dataset.scene);flash(b);caption(scenes[b.dataset.scene].name+' scene: one tap, every device.')});
+let ct;const caption=t=>{const c=$('cap');c.textContent=t;c.classList.add('show');clearTimeout(ct);ct=setTimeout(()=>c.classList.remove('show'),2600)};
+const steps=[
+ ['Evening. Everything is off.',()=>{Object.assign(S,{tv:false,bl:0,lt:false,mu:false,t:20});render()}],
+ ['Tap "Open" and the blinds roll up.',()=>act('bl',100,document.querySelector('[data-bl="100"]'))],
+ ['Tap the lights on.',()=>act('lt',true,$('lt'))],
+ ['Dim them to 40%.',()=>{S.lv=40;act('lv',40)}],
+ ['Warm the room to 22°.',()=>act('t',22,$('tup'))],
+ ['Start some music.',()=>act('mu',true,$('mu'))],
+ ['Turn the TV on.',()=>act('tv',true,$('tv'))],
+ ['Or tap "Movie night" and do it all at once.',()=>{runScene('movie');flash(document.querySelector('[data-scene=movie]'))}],
+];
+let playing=false;
+$('play').onclick=async()=>{
+ if(playing)return;playing=true;$('play').textContent='Playing…';
+ for(const [t,fn] of steps){const c=$('cap');c.textContent=t;c.classList.add('show');fn();await new Promise(r=>setTimeout(r,2400))}
+ $('cap').classList.remove('show');playing=false;$('play').textContent='Play demo';
+};
+render();
+}
+</script>
+</body>
+</html>
