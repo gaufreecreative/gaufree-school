@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Job quote builder</title>
+<style>
+:root{--bg:#f7f2ea;--ink:#1d1b19;--mute:#6b645b;--acc:#c85a22;--teal:#0e7c7b;--line:#e2d8c8;--ok:#2e8b57;--bad:#c0392b}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);padding:12px}
+h3{margin:0 0 6px;font-size:17px}.mute{color:var(--mute);font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
+input[type=range]{width:100%;accent-color:var(--teal)}label{display:block;margin-top:8px;font-size:14px}
+.r{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #f0e9dd}.tot{font-weight:800;font-size:18px;color:var(--teal)}
+.chk{display:flex;gap:8px;align-items:center;margin-top:8px}
+</style></head><body>
+<h3>Job quote builder</h3>
+<div class="mute">Price a small job: a sound system for a community hall event. Adjust and see what you really earn.</div>
+<div class="card">
+<label>Your hourly rate: <b id="rv"></b></label><input type="range" id="rate" min="30" max="150" step="5" value="75">
+<label>Hours on site (setup, show, teardown): <b id="hv"></b></label><input type="range" id="h" min="2" max="16" value="8">
+<label>Hours off site (prep, travel, emails): <b id="ov"></b></label><input type="range" id="o" min="0" max="8" value="3">
+<label>Gear rental cost to you: <b id="gv"></b></label><input type="range" id="g" min="0" max="1500" step="50" value="400">
+<label>Markup on gear: <b id="mv"></b></label><input type="range" id="m" min="0" max="40" step="5" value="15">
+<div class="chk"><input type="checkbox" id="hst" checked><label for="hst" style="margin:0">Registered for HST (Nova Scotia, 14%)</label></div>
+</div>
+<div class="card">
+<div class="r"><span>Labour</span><b id="lab"></b></div>
+<div class="r"><span>Gear (with markup)</span><b id="gear"></b></div>
+<div class="r"><span>Subtotal</span><b id="sub"></b></div>
+<div class="r"><span>HST</span><b id="tax"></b></div>
+<div class="r"><span>Quote total</span><span class="tot" id="tot"></span></div>
+<div class="mute" style="margin-top:8px" id="real"></div>
+</div>
+<div class="mute" style="margin-top:8px">Rates are examples. HST: Nova Scotia's rate is 14% since April 1, 2025. You must register once your taxable sales pass $30,000 in four quarters (small supplier rule); you can register earlier. Check with the CRA or an accountant.</div>
+<script>
+const $=s=>document.querySelector(s);const $$=n=>"$"+n.toLocaleString("en-CA",{minimumFractionDigits:2,maximumFractionDigits:2});
+function draw(){
+ const r=+$("#rate").value,h=+$("#h").value,o=+$("#o").value,g=+$("#g").value,m=+$("#m").value,hst=$("#hst").checked;
+ $("#rv").textContent="$"+r+"/h";$("#hv").textContent=h+" h";$("#ov").textContent=o+" h";$("#gv").textContent="$"+g;$("#mv").textContent=m+"%";
+ const lab=r*(h+o),gear=g*(1+m/100),sub=lab+gear,tax=hst?sub*0.14:0;
+ $("#lab").textContent=$$(lab)+` (${h+o} h)`;$("#gear").textContent=$$(gear);$("#sub").textContent=$$(sub);$("#tax").textContent=hst?$$(tax):"not registered";$("#tot").textContent=$$(sub+tax);
+ const eff=(lab+gear-g)/(h+o),setAside=(lab+gear-g)*0.25;
+ $("#real").textContent=`Your effective rate is ${$$(eff)}/h across all ${h+o} hours. Set aside about ${$$(setAside)} (25%, a rough guess) for income tax and CPP. ${o>0?"Billing your prep and travel time matters: without it you'd earn "+$$(r*h/(h+o))+"/h.":""}${hst?" The HST isn't yours: send it to the CRA.":""}`;
+}
+document.querySelectorAll("input").forEach(e=>e.addEventListener("input",draw));draw();
+</script></body></html>

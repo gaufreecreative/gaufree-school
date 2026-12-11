@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Feedback simulator</title>
+<style>
+:root{--bg:#f7f2ea;--ink:#1d1b19;--mute:#6b645b;--acc:#c85a22;--teal:#0e7c7b;--line:#e2d8c8;--ok:#2e8b57;--bad:#c0392b;--warn:#d08a1a}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);padding:12px}
+h3{margin:0 0 6px;font-size:17px}.mute{color:var(--mute);font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
+svg{width:100%;display:block}input[type=range]{width:100%;accent-color:var(--teal)}label{display:block;margin-top:8px;font-size:14px}
+.meter{height:18px;background:#eee;border-radius:9px;overflow:hidden;margin-top:6px}.meter i{display:block;height:100%}
+.st{font-weight:800;font-size:18px;margin-top:6px}
+.chk label{display:flex;gap:8px;align-items:center}
+</style></head><body>
+<h3>Feedback simulator</h3>
+<div class="mute">Feedback happens when the speaker's sound gets back into the mic louder than it left. Change the setup and find how much gain you get before it howls.</div>
+<div class="card"><svg viewBox="0 0 320 230" id="sv"></svg>
+<label>Monitor wedge position: <b id="av"></b></label><input type="range" id="ang" min="0" max="180" value="180">
+<label>Singer to mic: <b id="dv"></b></label><input type="range" id="d" min="2" max="60" value="5">
+<label>Monitor to mic: <b id="mv"></b></label><input type="range" id="m" min="50" max="400" value="150">
+<label>Monitor volume (gain): <b id="gv"></b></label><input type="range" id="g" min="0" max="40" value="20">
+<div class="chk"><label><input type="checkbox" id="eq"> Notch the room's worst ringing frequency with EQ</label></div>
+<div class="meter"><i id="bar"></i></div><div class="st" id="st"></div><div class="mute" id="why"></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+function draw(){
+ const a=+$("#ang").value,d=+$("#d").value,m=+$("#m").value,g=+$("#g").value,eq=$("#eq").checked;
+ $("#av").textContent=a===180?"directly behind the mic (cardioid null)":a+"° off the front";$("#dv").textContent=d+" cm";$("#mv").textContent=m+" cm";$("#gv").textContent="+"+g+" dB";
+ const pol=Math.max(0.02,0.5+0.5*Math.cos(a*Math.PI/180)),polDb=20*Math.log10(pol);
+ const loop=g+polDb-20*Math.log10(m/100)-(eq?6:0)-8; // dB of speaker sound returning to mic, relative to unity
+ const voice=-20*Math.log10(d/5); // singer level at mic relative to 5 cm
+ const margin=-loop, pct=Math.max(0,Math.min(100,50+loop*4));
+ $("#bar").style.width=pct+"%";$("#bar").style.background=loop>=0?"var(--bad)":loop>-6?"var(--warn)":"var(--ok)";
+ $("#st").textContent=loop>=0?"🔊 FEEDBACK! Howling":loop>-6?"Ringing: close to feedback":"Stable";$("#st").style.color=loop>=0?"var(--bad)":loop>-6?"var(--warn)":"var(--ok)";
+ $("#why").textContent=`Margin before feedback: ${margin.toFixed(1)} dB. Singer's voice at the mic: ${voice>=0?"+":""}${voice.toFixed(1)} dB compared with 5 cm. `+(d>15?"The singer is far from the mic, so you need more gain, which brings feedback closer.":"Close miking gives lots of voice for little gain.");
+ const mx=160,my=120,t=a*Math.PI/180,r=62+(m-50)/350*45,sx=mx+r*Math.sin(t),sy=my-r*Math.cos(t);
+ let p="";for(let k=0;k<=360;k+=4){const rr=52*(0.5+0.5*Math.cos(k*Math.PI/180));const x=mx+rr*Math.sin(k*Math.PI/180),y=my-rr*Math.cos(k*Math.PI/180);p+=(k?"L":"M")+x.toFixed(1)+" "+y.toFixed(1);}
+ const hy=my-16-d*0.7;
+ $("#sv").innerHTML=`<rect width="320" height="230" fill="#fbf8f2"/><path d="${p}Z" fill="rgba(14,124,123,.15)" stroke="#0e7c7b"/><text x="${mx+40}" y="${my-30}" font-size="9" fill="#0e7c7b">mic pickup</text>
+ <circle cx="${mx}" cy="${hy}" r="9" fill="#e0b48f"/><text x="${mx-14}" y="${hy+3}" text-anchor="end" font-size="9">singer</text>
+ <rect x="${mx-3}" y="${my-6}" width="6" height="16" rx="3" fill="#1d1b19"/>
+ <g transform="translate(${sx},${sy}) rotate(${a})"><rect x="-16" y="-8" width="32" height="16" rx="3" fill="#c85a22"/></g><text x="${sx}" y="${sy+(a>90?24:-14)}" text-anchor="middle" font-size="9" fill="#c85a22">wedge</text>`;
+}
+document.querySelectorAll("input").forEach(e=>e.addEventListener("input",draw));draw();
+</script></body></html>

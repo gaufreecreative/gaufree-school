@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ceiling speaker spacing</title>
+<style>
+:root{--bg:#f7f2ea;--ink:#1d1b19;--mute:#6b645b;--acc:#c85a22;--teal:#0e7c7b;--line:#e2d8c8}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);padding:12px}
+h3{margin:0 0 6px;font-size:17px}.mute{color:var(--mute);font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
+svg{width:100%;display:block}input[type=range]{width:100%;accent-color:var(--teal)}label{display:block;margin-top:8px;font-size:14px}select{font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);background:#fff;width:100%}
+.big{font-size:24px;font-weight:800;color:var(--teal)}.k{font-size:12px;color:var(--mute)}.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+</style></head><body>
+<h3>Ceiling speaker spacing</h3>
+<div class="mute">For even background music and paging, ceiling speakers need to overlap at ear height. Change the ceiling and the speaker, see the spacing.</div>
+<div class="card"><svg viewBox="0 0 320 140" id="sv"></svg>
+<label>Ceiling height: <b id="hv"></b></label><input type="range" id="h" min="2.4" max="8" step="0.1" value="3">
+<label>Listeners are<select id="ear"><option value="1.2">Seated (ears at 1.2 m)</option><option value="1.6">Standing (ears at 1.6 m)</option></select></label>
+<label>Speaker coverage angle: <b id="cv"></b></label><input type="range" id="c" min="60" max="150" step="5" value="90">
+<label>Layout<select id="lay"><option value="edge">Edge to edge (cheapest, uneven)</option><option value="minor" selected>Minor overlap (good for music)</option><option value="rim">Rim to centre (best for speech and paging)</option></select></label>
+</div>
+<div class="card g">
+<div><div class="k">Coverage circle at ear height</div><div class="big" id="cd"></div></div>
+<div><div class="k">Space speakers about</div><div class="big" id="sp"></div></div>
+<div><div class="k">For a 20 × 15 m room</div><div style="font-weight:700" id="cnt"></div></div>
+<div class="mute" id="tip"></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+function draw(){
+ const h=+$("#h").value,ear=+$("#ear").value,c=+$("#c").value,lay=$("#lay").value;
+ const dist=Math.max(0.3,h-ear),r=dist*Math.tan(c/2*Math.PI/180),D=2*r;
+ const k=lay==="edge"?2:lay==="minor"?1.414:1; const sp=r*k;
+ $("#hv").textContent=h.toFixed(1)+" m ("+(h*3.281).toFixed(1)+" ft)";$("#cv").textContent=c+"°";
+ $("#cd").textContent=D.toFixed(1)+" m wide";$("#sp").textContent=sp.toFixed(1)+" m apart";
+ const n=Math.ceil(20/sp)*Math.ceil(15/sp);$("#cnt").textContent="about "+n+" speakers";
+ $("#tip").textContent=dist<1.2?"Low ceiling: each speaker covers a small area, so you need many. That's normal for offices.":lay==="edge"?"Edge to edge leaves quieter spots between speakers.":"Tap each speaker at the same level so the whole area sounds even.";
+ const sc=280/Math.max(10,sp*4+2),y0=20,yE=20+ (dist/h)*100*1, yF=120;
+ let s=`<rect width="320" height="140" fill="#fbf8f2"/><line x1="0" y1="${y0}" x2="320" y2="${y0}" stroke="#9a907f" stroke-width="2"/><line x1="0" y1="${yF}" x2="320" y2="${yF}" stroke="#9a907f" stroke-width="2"/>`;
+ const yEar=yF-(ear/h)*(yF-y0);s+=`<line x1="0" y1="${yEar}" x2="320" y2="${yEar}" stroke="#c85a22" stroke-dasharray="4 3"/><text x="4" y="${yEar-3}" font-size="9" fill="#c85a22">ear height</text>`;
+ for(let i=0;i<5;i++){const x=20+i*sp*sc;if(x>330)break;const rr=r*sc;s+=`<polygon points="${x},${y0} ${x-rr},${yEar} ${x+rr},${yEar}" fill="rgba(14,124,123,.15)" stroke="#0e7c7b"/><rect x="${x-6}" y="${y0-2}" width="12" height="5" fill="#1d1b19"/>`;}
+ $("#sv").innerHTML=s;
+}
+document.querySelectorAll("input,select").forEach(e=>e.addEventListener("input",draw));draw();
+</script></body></html>

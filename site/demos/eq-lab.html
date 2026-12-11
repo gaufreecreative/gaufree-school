@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EQ lab</title>
+<style>
+:root{--bg:#f7f2ea;--ink:#1d1b19;--mute:#6b645b;--acc:#c85a22;--teal:#0e7c7b;--line:#e2d8c8}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);padding:12px}
+h3{margin:0 0 6px;font-size:17px}.mute{color:var(--mute);font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
+svg{width:100%;display:block}input[type=range]{width:100%;accent-color:var(--teal)}
+.band{border-top:1px solid #f0e9dd;padding-top:6px;margin-top:6px}.band b{display:inline-block;min-width:80px}
+.g{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;font-size:12px;color:var(--mute)}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:8px 12px;cursor:pointer;background:var(--teal);color:#fff;margin:4px 4px 0 0}
+button.alt{background:#f0e9dd;color:var(--ink)}
+</style></head><body>
+<h3>EQ lab</h3>
+<div class="mute">A 4-band EQ like the ones in a mixer or DSP. Move the bands and watch the curve. Play pink noise (volume down first) to hear it.</div>
+<div class="card"><svg viewBox="0 0 320 150" id="sv"></svg>
+<button id="play">▶ Pink noise</button><button class="alt" data-p="flat">Flat</button><button class="alt" data-p="voice">Speech clarity</button><button class="alt" data-p="mud">Fix boomy room</button><button class="alt" data-p="ring">Notch a feedback ring</button>
+<div id="bands"></div></div>
+<script>
+const $=s=>document.querySelector(s);
+const AC=window.OfflineAudioContext?new OfflineAudioContext(1,128,48000):null;
+const B=[{n:"High-pass",type:"highpass",f:80,g:0,q:0.7},{n:"Low-mid",type:"peaking",f:250,g:0,q:1},{n:"Presence",type:"peaking",f:3000,g:0,q:1},{n:"High shelf",type:"highshelf",f:8000,g:0,q:0.7}];
+const P={flat:[[20,0,.7],[250,0,1],[3000,0,1],[8000,0,.7]],voice:[[120,0,.7],[300,-3,1.2],[3000,3,1.2],[10000,1,.7]],mud:[[100,0,.7],[200,-6,1.4],[3000,0,1],[8000,0,.7]],ring:[[80,0,.7],[1250,-12,10],[3000,0,1],[8000,0,.7]]};
+let live=null,ctx;
+const fx=x=>20*Math.pow(1000,x/320),xf=f=>320*Math.log10(f/20)/3,yd=d=>75-d*4;
+function nodes(c){return B.map(b=>{const n=c.createBiquadFilter();n.type=b.type;n.frequency.value=b.f;n.gain.value=b.g;n.Q.value=b.q;return n;});}
+function draw(){
+ const fr=new Float32Array(320);for(let i=0;i<320;i++)fr[i]=fx(i);const tot=new Float32Array(320).fill(0);
+ const ns=nodes(AC||new (window.AudioContext||window.webkitAudioContext)());
+ ns.forEach(n=>{const m=new Float32Array(320),p=new Float32Array(320);n.getFrequencyResponse(fr,m,p);for(let i=0;i<320;i++)tot[i]+=20*Math.log10(Math.max(m[i],1e-4));});
+ let s=`<rect width="320" height="150" fill="#fbf8f2"/>`;
+ [-12,-6,0,6,12].forEach(d=>s+=`<line x1="0" x2="320" y1="${yd(d)}" y2="${yd(d)}" stroke="${d?"#eee5d6":"#c9bba5"}"/><text x="2" y="${yd(d)-2}" font-size="8" fill="#9a907f">${d>0?"+":""}${d}</text>`);
+ [50,100,200,500,1000,2000,5000,10000].forEach(f=>s+=`<line y1="0" y2="150" x1="${xf(f)}" x2="${xf(f)}" stroke="#f0e9dd"/><text x="${xf(f)+2}" y="146" font-size="8" fill="#9a907f">${f>=1000?f/1000+"k":f}</text>`);
+ let d="";for(let i=0;i<320;i++)d+=(i?"L":"M")+i+" "+Math.max(2,Math.min(148,yd(tot[i]))).toFixed(1);
+ s+=`<path d="${d}" fill="none" stroke="#0e7c7b" stroke-width="2.5"/>`;
+ B.forEach((b,i)=>s+=`<circle cx="${xf(b.f)}" cy="${yd(b.type==="highpass"?0:b.g)}" r="5" fill="#c85a22"/>`);
+ $("#sv").innerHTML=s;
+ if(live)live.forEach((n,i)=>{n.frequency.value=B[i].f;n.gain.value=B[i].g;n.Q.value=B[i].q;});
+}
+function ui(){$("#bands").innerHTML=B.map((b,i)=>`<div class="band"><b>${b.n}</b> <span id="l${i}"></span>
+ <div class="g"><label>Freq<input type="range" data-i="${i}" data-k="f" min="0" max="320" value="${xf(b.f)}"></label>
+ ${b.type==="highpass"?"<span></span>":`<label>Gain<input type="range" data-i="${i}" data-k="g" min="-15" max="15" step="0.5" value="${b.g}"></label>`}
+ ${b.type==="peaking"?`<label>Width (Q)<input type="range" data-i="${i}" data-k="q" min="0.3" max="12" step="0.1" value="${b.q}"></label>`:"<span></span>"}</div></div>`).join("");lab();}
+function lab(){B.forEach((b,i)=>$("#l"+i).textContent=`${b.f>=1000?(b.f/1000).toFixed(1)+" kHz":Math.round(b.f)+" Hz"}${b.type!=="highpass"?" · "+(b.g>0?"+":"")+b.g+" dB":""}${b.type==="peaking"?" · Q "+b.q:""}`);}
+document.addEventListener("input",e=>{const t=e.target;if(!t.dataset.k)return;const b=B[+t.dataset.i];if(t.dataset.k==="f")b.f=Math.round(fx(+t.value));else b[t.dataset.k]=+t.value;lab();draw();});
+document.querySelectorAll("[data-p]").forEach(x=>x.onclick=()=>{P[x.dataset.p].forEach((v,i)=>{B[i].f=v[0];B[i].g=v[1];B[i].q=v[2];});ui();draw();});
+$("#play").onclick=()=>{if(live){ctx.close();ctx=null;live=null;$("#play").textContent="▶ Pink noise";return;}
+ ctx=new (window.AudioContext||window.webkitAudioContext)();const len=ctx.sampleRate*2,buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0);
+ let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;for(let i=0;i<len;i++){const w=Math.random()*2-1;b0=.99886*b0+w*.0555179;b1=.99332*b1+w*.0750759;b2=.969*b2+w*.153852;b3=.8665*b3+w*.3104856;b4=.55*b4+w*.5329522;b5=-.7616*b5-w*.016898;d[i]=(b0+b1+b2+b3+b4+b5+b6+w*.5362)*.05;b6=w*.115926;}
+ const src=ctx.createBufferSource();src.buffer=buf;src.loop=true;live=nodes(ctx);let last=src;live.forEach(n=>{last.connect(n);last=n;});const g=ctx.createGain();g.gain.value=.5;last.connect(g);g.connect(ctx.destination);src.start();$("#play").textContent="■ Stop";};
+ui();draw();
+</script></body></html>

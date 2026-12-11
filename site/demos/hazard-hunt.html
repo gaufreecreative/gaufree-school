@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hazard hunt</title>
+<style>
+:root{--bg:#f7f2ea;--ink:#1d1b19;--mute:#6b645b;--acc:#c85a22;--teal:#0e7c7b;--line:#e2d8c8;--ok:#2e8b57}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);padding:12px}
+h3{margin:0 0 6px;font-size:17px}.mute{color:var(--mute);font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
+svg{width:100%;display:block;cursor:pointer}.found{margin-top:6px}.found div{padding:6px 0;border-bottom:1px solid #f0e9dd}
+.score{font-weight:800;color:var(--teal)}
+</style></head><body>
+<h3>Hazard hunt</h3>
+<div class="mute">An AV install in a school gym. Tap everything that could hurt someone. There are 6 hazards.</div>
+<div class="card"><svg viewBox="0 0 320 220" id="sv">
+<rect width="320" height="220" fill="#fbf8f2"/>
+<rect x="0" y="180" width="320" height="40" fill="#e8dcc6"/>
+<rect x="0" y="0" width="320" height="10" fill="#c9bba5"/>
+<!-- ladder on box -->
+<g><rect x="30" y="150" width="34" height="30" fill="#9a7b55"/><line x1="40" y1="150" x2="52" y2="60" stroke="#666" stroke-width="3"/><line x1="56" y1="150" x2="66" y2="60" stroke="#666" stroke-width="3"/>
+<line x1="42" y1="135" x2="57" y2="135" stroke="#666" stroke-width="2"/><line x1="44" y1="115" x2="59" y2="115" stroke="#666" stroke-width="2"/><line x1="47" y1="95" x2="62" y2="95" stroke="#666" stroke-width="2"/><line x1="49" y1="75" x2="64" y2="75" stroke="#666" stroke-width="2"/></g>
+<!-- lift with person no harness -->
+<g><rect x="110" y="165" width="60" height="15" fill="#d08a1a"/><rect x="118" y="70" width="44" height="6" fill="#d08a1a"/><line x1="120" y1="165" x2="160" y2="76" stroke="#888" stroke-width="3"/><line x1="160" y1="165" x2="120" y2="76" stroke="#888" stroke-width="3"/>
+<rect x="116" y="56" width="48" height="14" fill="none" stroke="#d08a1a" stroke-width="2"/><circle cx="150" cy="38" r="6" fill="#e0b48f"/><rect x="146" y="44" width="8" height="14" fill="#2f4f6f"/><line x1="150" y1="46" x2="172" y2="40" stroke="#2f4f6f" stroke-width="3"/></g>
+<!-- cable across floor -->
+<path d="M180 196 C210 186 230 206 260 194 S300 200 320 196" stroke="#1d1b19" stroke-width="3" fill="none"/>
+<!-- overloaded power bar -->
+<g><rect x="240" y="168" width="40" height="8" rx="2" fill="#ddd" stroke="#888"/><path d="M244 168 l0 -10 M250 168 l0 -12 M256 168 l0 -9 M262 168 l0 -12 M268 168 l0 -10 M274 168 l0 -12" stroke="#333" stroke-width="2"/><rect x="282" y="168" width="20" height="8" rx="2" fill="#ddd" stroke="#888"/><text x="292" y="165" font-size="8" text-anchor="middle">⚡</text></g>
+<!-- speaker hanging by cable -->
+<g><line x1="215" y1="10" x2="215" y2="52" stroke="#333" stroke-width="1.5"/><rect x="200" y="52" width="30" height="40" rx="3" fill="#333"/></g>
+<!-- worker with no ear/eye protection drilling overhead -->
+<g><circle cx="90" cy="150" r="6" fill="#e0b48f"/><rect x="85" y="156" width="10" height="24" fill="#6b3b2a"/><line x1="94" y1="160" x2="100" y2="140" stroke="#6b3b2a" stroke-width="3"/><rect x="96" y="128" width="12" height="7" fill="#c0392b"/><circle cx="102" cy="124" r="2" fill="#c9bba5"/><circle cx="105" cy="132" r="1.5" fill="#c9bba5"/><circle cx="99" cy="134" r="1.5" fill="#c9bba5"/></g>
+<g id="marks"></g>
+</svg>
+<div>Found: <span class="score" id="sc">0 / 6</span></div>
+<div class="found" id="list"></div></div>
+<script>
+const H=[{x:48,y:110,r:42,t:"Ladder standing on a box",d:"Ladders go on firm, level ground with feet secured. Never stand them on boxes, and keep three points of contact."},
+{x:140,y:50,r:30,t:"Worker leaning out over the lift's guardrail",d:"Keep both feet on the platform floor and stay inside the guardrails; never lean over, sit on or climb them. Use fall protection as the lift maker and the regulations require (a harness is standard on boom lifts). Get MEWP training before operating one."},
+{x:250,y:197,r:30,t:"Cable across the walkway",d:"Trip hazard: route cables overhead or along walls, or use cable ramps and tape them down."},
+{x:265,y:168,r:26,t:"Overloaded, daisy-chained power bar",d:"Don't chain power bars or overload circuits. Plan power and use proper distribution."},
+{x:215,y:60,r:28,t:"Speaker hanging by its cable",d:"Never hang anything by its signal or power cable. Use rated rigging points, hardware and a safety cable."},
+{x:98,y:140,r:24,t:"Drilling overhead without eye or ear protection",d:"Debris falls into eyes. Wear safety glasses, and hearing protection for loud tools. Check for hidden wiring and pipes first."}];
+const found=new Set(),sv=document.getElementById("sv");
+sv.addEventListener("click",e=>{const r=sv.getBoundingClientRect(),x=(e.clientX-r.left)*320/r.width,y=(e.clientY-r.top)*220/r.height;
+ H.forEach((h,i)=>{if(Math.hypot(h.x-x,h.y-y)<h.r)found.add(i);});draw();});
+function draw(){document.getElementById("marks").innerHTML=[...found].map(i=>`<circle cx="${H[i].x}" cy="${H[i].y}" r="${H[i].r-6}" fill="none" stroke="#2e8b57" stroke-width="3"/>`).join("");
+ document.getElementById("sc").textContent=found.size+" / 6"+(found.size===6?" 🎉 All found!":"");
+ document.getElementById("list").innerHTML=[...found].map(i=>`<div><b>${H[i].t}</b><br><span class="mute">${H[i].d}</span></div>`).join("");}
+draw();
+</script></body></html>

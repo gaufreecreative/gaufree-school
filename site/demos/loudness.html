@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loudness targets</title>
+<style>
+:root{--bg:#f7f2ea;--ink:#1d1b19;--mute:#6b645b;--acc:#c85a22;--teal:#0e7c7b;--line:#e2d8c8;--ok:#2e8b57;--bad:#c0392b;--warn:#d08a1a}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);padding:12px}
+h3{margin:0 0 6px;font-size:17px}.mute{color:var(--mute);font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
+input[type=range]{width:100%;accent-color:var(--teal)}label{display:block;margin-top:8px;font-size:14px}select{font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);background:#fff;width:100%}
+svg{width:100%;display:block}.st{font-weight:700;margin-top:6px}
+</style></head><body>
+<h3>Loudness targets</h3>
+<div class="mute">Every platform has a loudness target. Set your mix's measured loudness and peak, pick where it's going, and see what happens to it.</div>
+<div class="card">
+<label>Destination<select id="dst">
+<option value="-24,-2,Canadian TV (CRTC uses ATSC A/85)">Canadian / US TV broadcast (−24 LKFS)</option>
+<option value="-23,-1,EBU R128 (European broadcast)">European broadcast (−23 LUFS)</option>
+<option value="-14,-1,Spotify normal setting" selected>Spotify and most music streaming (−14 LUFS)</option>
+<option value="-16,-1,Common podcast target">Podcasts (about −16 LUFS)</option></select></label>
+<label>Your mix, integrated loudness: <b id="lv"></b></label><input type="range" id="l" min="-30" max="-6" step="0.5" value="-9">
+<label>Your mix, true peak: <b id="pv"></b></label><input type="range" id="p" min="-6" max="0.5" step="0.1" value="-0.1">
+<svg viewBox="0 0 320 70" id="sv"></svg>
+<div class="st" id="st"></div><div class="mute" id="why"></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+function draw(){
+ const [t,pk,name]=$("#dst").value.split(","),T=+t,P=+pk,L=+$("#l").value,Pk=+$("#p").value,diff=T-L;
+ $("#lv").textContent=L+" LUFS";$("#pv").textContent=Pk+" dBTP";
+ const x=v=>20+(v+30)/24*280;
+ $("#sv").innerHTML=`<rect width="320" height="70" fill="#fbf8f2"/><line x1="20" y1="35" x2="300" y2="35" stroke="#d8cfbf" stroke-width="6" stroke-linecap="round"/>
+ <line x1="${x(T)}" y1="15" x2="${x(T)}" y2="55" stroke="#0e7c7b" stroke-width="3"/><text x="${x(T)}" y="12" text-anchor="middle" font-size="10" fill="#0e7c7b">target ${T}</text>
+ <circle cx="${x(L)}" cy="35" r="7" fill="#c85a22"/><text x="${x(L)}" y="66" text-anchor="middle" font-size="10" fill="#c85a22">your mix</text>
+ <text x="20" y="66" font-size="9" fill="#9a907f">−30</text><text x="300" y="66" text-anchor="end" font-size="9" fill="#9a907f">−6</text>`;
+ let st,why;
+ if(name.includes("TV")||name.includes("EBU")){
+  if(Math.abs(diff)<=2&&Pk<=P){st=["ok","✓ Meets the delivery spec"];why=name+": deliver within about ±2 of the target with peaks at or below "+P+" dBTP.";}
+  else{st=["bad","✗ Would be rejected or fixed by the broadcaster"];why=`Broadcast specs are strict. Adjust by ${diff>0?"+":""}${diff.toFixed(1)} dB${Pk>P?" and bring peaks under "+P+" dBTP with a true-peak limiter":""}.`;}
+ }else{
+  const after=Pk+Math.min(0,diff);
+  if(diff<0){st=["warn",`Turned down ${(-diff).toFixed(1)} dB on playback`];why="Louder masters don't play louder: the platform turns them down to the target. Heavy limiting to be loud only costs you punch.";}
+  else if(diff>0){st=["ok",`Plays as is, or turned up ${diff.toFixed(1)} dB if peaks allow`];why="Quieter masters keep their dynamics. Some platforms only turn up if there's peak headroom.";}
+  else{st=["ok","✓ Right on target"];why="It will play at its natural level.";}
+  if(Pk>P)why+=` Peaks above ${P} dBTP may distort when encoded to streaming formats.`;
+ }
+ $("#st").textContent=st[1];$("#st").style.color=`var(--${st[0]})`;$("#why").textContent=why;
+}
+document.querySelectorAll("input,select").forEach(e=>e.addEventListener("input",draw));draw();
+</script></body></html>
