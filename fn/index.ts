@@ -293,7 +293,7 @@ Deno.serve(async (req) => {
       const r = await fillMsg("school_posts", body.id, tLang, S.lang as Lang);
       if (m.by(r.author_email)?.role === "student") {
         await push(T.email, {
-          title: r.kind === "work" ? `${S.display_name} sent work` : `${S.display_name} asked a question`,
+          title: r.kind === "work" ? `${S.display_name} sent work` : r.kind === "bug" ? `🐞 ${S.display_name} reported a problem` : `${S.display_name} asked a question`,
           body: clip(r.body_t, 160), url: app + "#p=" + r.id, tag: "school-" + r.id, badge: await openCount(),
         });
       } else {

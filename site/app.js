@@ -6,7 +6,7 @@ const CFG = window.SCHOOL_CONFIG;
 const RECOVERY = /type=recovery/.test(location.hash);
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
 const FN = CFG.supabaseUrl + "/functions/v1/school-hook";
-const UI_VERSION = "4";
+const UI_VERSION = "5";
 
 // Languages offered at sign-up. Any two-letter code the translator supports works.
 const LANGS = [
@@ -38,7 +38,7 @@ const EN = {
   topics: "Topics", lessons: "Lessons", no_topics: "No topics yet. Your teacher is getting things ready.",
   no_lessons: "No lessons here yet.", min: "{n} min",
   ask_title: "Ask your teacher", ask_intro: "Write in your own language. Your teacher will answer in it too.",
-  kind_question: "Question", kind_work: "Share my work", your_question: "Your question", your_work: "Describe your work or paste a link",
+  kind_question: "Question", kind_work: "Share my work", kind_bug: "Report a problem", your_bug: "What went wrong? What were you doing when it happened?", bug_note: "We add your device and screen details automatically, so you only need to describe the problem.", report_bug: "Report a problem with the app", your_question: "Your question", your_work: "Describe your work or paste a link",
   about_topic: "About a topic (optional)", none: "None", send: "Send", sent: "Sent!",
   no_questions: "No questions yet. Ask anything!", waiting: "Waiting for an answer", answered: "Answered",
   translating: "Translating…", show_original: "Show original", reply: "Reply", write_reply: "Write a reply",
@@ -67,7 +67,7 @@ const ES = {
   topics: "Temas", lessons: "Lecciones", no_topics: "Todavía no hay temas. Tu maestro está preparando todo.",
   no_lessons: "Todavía no hay lecciones aquí.", min: "{n} min",
   ask_title: "Pregúntale a tu maestro", ask_intro: "Escribe en tu idioma. Tu maestro también te responderá en él.",
-  kind_question: "Pregunta", kind_work: "Compartir mi trabajo", your_question: "Tu pregunta", your_work: "Describe tu trabajo o pega un enlace",
+  kind_question: "Pregunta", kind_work: "Compartir mi trabajo", kind_bug: "Reportar un problema", your_bug: "¿Qué salió mal? ¿Qué estabas haciendo cuando pasó?", bug_note: "Agregamos automáticamente los datos de tu dispositivo y pantalla, así que solo describe el problema.", report_bug: "Reportar un problema con la app", your_question: "Tu pregunta", your_work: "Describe tu trabajo o pega un enlace",
   about_topic: "Sobre un tema (opcional)", none: "Ninguno", send: "Enviar", sent: "¡Enviado!",
   no_questions: "Todavía no hay preguntas. ¡Pregunta lo que quieras!", waiting: "Esperando respuesta", answered: "Respondida",
   translating: "Traduciendo…", show_original: "Ver original", reply: "Responder", write_reply: "Escribe una respuesta",
@@ -437,15 +437,27 @@ views.ask = async () => {
     <h2 style="margin-top:4px">${esc(t("ask_title"))}</h2>
     <p class="muted small">${esc(t("ask_intro"))}</p>
     <div class="seg"><button data-a="askKind" data-id="question" class="${kind === "question" ? "on" : ""}">${esc(t("kind_question"))}</button>
-      <button data-a="askKind" data-id="work" class="${kind === "work" ? "on" : ""}">${esc(t("kind_work"))}</button></div>
-    <label for="q">${esc(kind === "work" ? t("your_work") : t("your_question"))}</label>
-    <textarea id="q" maxlength="8000"></textarea>
-    ${S.topics.length ? `<label for="tp">${esc(t("about_topic"))}</label><select id="tp"><option value="">${esc(t("none"))}</option>${S.topics.map((tp) => `<option value="${tp.id}">${esc(topicTitle(tp))}</option>`).join("")}</select>` : ""}
+      <button data-a="askKind" data-id="work" class="${kind === "work" ? "on" : ""}">${esc(t("kind_work"))}</button>
+      <button data-a="askKind" data-id="bug" class="${kind === "bug" ? "on" : ""}">🐞 ${esc(t("kind_bug"))}</button></div>
+    <label for="q">${esc(kind === "work" ? t("your_work") : kind === "bug" ? t("your_bug") : t("your_question"))}</label>
+    <textarea id="q" maxlength="7000"></textarea>
+    ${kind === "bug" ? `<p class="small muted">${esc(t("bug_note"))}</p>` : ""}
+    ${S.topics.length && kind !== "bug" ? `<label for="tp">${esc(t("about_topic"))}</label><select id="tp"><option value="">${esc(t("none"))}</option>${S.topics.map((tp) => `<option value="${tp.id}">${esc(topicTitle(tp))}</option>`).join("")}</select>` : ""}
     <button class="btn block" data-a="sendQ">${esc(t("send"))}</button>` });
 };
 A.askKind = (el) => { S.askKind = el.dataset.id; views.ask(); };
+A.reportBug = () => { S.askKind = "bug"; tab("ask"); };
+function bugContext() {
+  const ua = navigator.userAgent;
+  const os = /iPhone|iPad/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS/.test(ua) ? "Mac" : "Other";
+  const br = /CriOS|Chrome/.test(ua) ? "Chrome" : /FxiOS|Firefox/.test(ua) ? "Firefox" : /Edg/.test(ua) ? "Edge" : /Safari/.test(ua) ? "Safari" : "Other";
+  const app = matchMedia("(display-mode: standalone)").matches || navigator.standalone ? "home screen app" : "browser";
+  const prev = (S.stack || []).map((x) => x[0]).filter(Boolean).slice(-2).join(" > ");
+  return `Device: ${os}, ${br}, ${app} | Screen: ${innerWidth}x${innerHeight} | Language: ${S.lang} | Last screens: ${prev || S.view || "?"} | Time: ${new Date().toISOString().slice(0, 16)}Z`;
+}
 A.sendQ = async (el) => {
-  const body = $("#q").value.trim(); if (!body) return $("#q").focus();
+  let body = $("#q").value.trim(); if (!body) return $("#q").focus();
+  if ((S.askKind || "question") === "bug") body += "\n\n`" + bugContext() + "`";
   el.disabled = true;
   const row = { kind: S.askKind || "question", orig_lang: S.lang, body_orig: body, topic_id: $("#tp")?.value || null, lesson_id: S.askLesson || null };
   const { data, error } = await sb.from("school_posts").insert(row).select("id").single();
@@ -494,9 +506,9 @@ views.post = async (id, tries = 0) => {
     const { data: l } = await sb.from("school_lessons").select("id,title").eq("id", p.lesson_id).maybeSingle();
     if (l) lessonLink = `<p class="small">📄 <button class="link" data-a="openLesson" data-id="${l.id}">${esc(l.title)}</button></p>`;
   }
-  frame({ title: teacher ? studentName : (p.kind === "work" ? t("kind_work") : t("kind_question")), back: true, body: `
+  frame({ title: teacher ? studentName : (p.kind === "work" ? t("kind_work") : p.kind === "bug" ? t("kind_bug") : t("kind_question")), back: true, body: `
     ${teacher ? `<div class="row small muted"><span class="pill ${p.status === "open" ? "open" : "ok"}">${p.status === "open" ? "Waiting for you" : "Answered"}</span>
-      ${p.kind === "work" ? `<span class="pill gold">Work</span>` : ""}<span class="pill">${esc(langName(p.orig_lang))}</span><span class="grow"></span>
+      ${p.kind === "work" ? `<span class="pill gold">Work</span>` : p.kind === "bug" ? `<span class="pill open">🐞 Bug</span>` : ""}<span class="pill">${esc(langName(p.orig_lang))}</span><span class="grow"></span>
       ${p.status === "open" ? `<button class="btn sm ghost" data-a="markDone" data-id="${p.id}">Mark answered</button>` : ""}</div>` : ""}
     ${lessonLink}
     ${bubble(p)}${(rs || []).map(bubble).join("")}
@@ -534,16 +546,16 @@ views.inbox = async () => {
   const filter = S.inboxFilter || "open";
   await loadMembers();
   let q = sb.from("school_posts").select("*").order("created_at", { ascending: false }).limit(300);
-  if (filter !== "all") q = q.eq("status", filter);
+  if (filter === "bug") q = q.eq("kind", "bug"); else if (filter !== "all") q = q.eq("status", filter);
   const { data, error } = await q;
   if (error) throw error;
   const nm = (e) => S.members.find((m) => m.email === e);
   frame({ title: "Questions", body: `
-    <div class="seg">${[["open", "Waiting"], ["answered", "Answered"], ["all", "All"]].map(([k, l]) => `<button data-a="inboxFilter" data-id="${k}" class="${filter === k ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div class="seg">${[["open", "Waiting"], ["answered", "Answered"], ["bug", "🐞 Bugs"], ["all", "All"]].map(([k, l]) => `<button data-a="inboxFilter" data-id="${k}" class="${filter === k ? "on" : ""}">${l}</button>`).join("")}</div>
     ${data.length ? data.map((p) => { const s = nm(p.student_email); return `
       <div class="card tap" data-a="openPost" data-id="${p.id}">
         <div class="row"><strong class="grow">${esc(s?.display_name || p.student_email)}</strong>
-          ${p.kind === "work" ? `<span class="pill gold">Work</span>` : ""}
+          ${p.kind === "work" ? `<span class="pill gold">Work</span>` : p.kind === "bug" ? `<span class="pill open">🐞 Bug</span>` : ""}
           ${s && s.lang !== (S.who.teacher?.lang || "en") ? `<span class="pill">${esc(langName(s.lang))}</span>` : ""}
           <span class="small muted">${when(p.created_at)}</span></div>
         <p class="clamp">${esc(p.body_t || "Translating…")}</p>
@@ -791,6 +803,7 @@ views.me = async () => {
         pushOn ? `<p>${esc(t("alerts_on"))} ✓</p><button class="btn sm ghost" data-a="testPush">${esc(t("alerts_test"))}</button>` :
         `<button class="btn block" data-a="enablePush">${esc(t("alerts_off"))}</button>`}
     </div>
+    ${!isTeacher() ? `<button class="btn ghost block" data-a="reportBug">🐞 ${esc(t("report_bug"))}</button>` : ""}
     ${!isTeacher() ? `<div class="card small"><span class="pill ${m.plan === "free" ? "ok" : "gold"}">${esc(m.plan === "free" ? t("free_plan") : m.plan === "founding" ? t("founding_plan") : t("standard_plan"))}</span></div>` : `
     <div class="card"><h3 style="margin-top:0">School</h3>
       <label for="sn">School name</label><input id="sn" type="text" value="${esc(schoolName())}">
