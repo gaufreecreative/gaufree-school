@@ -2,7 +2,7 @@
 
 A phone-first online school: people apply, the teacher approves them, and lessons, questions and answers are translated into each student's language.
 
-- Live: https://gaufree-school.netlify.app (Netlify team "Gaufree Creative Apps")
+- Live: https://offscript-academy.netlify.app (Netlify team "Gaufree Creative Apps")
 - Data: Supabase project "Gaufree Council" (Canada), tables `school_*`
 - `site/`: the web app (plain HTML, CSS and JavaScript, no build step). Deploy this folder.
 - `fn/`: Supabase edge function `school-hook` (translation and phone alerts).
