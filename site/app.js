@@ -3,9 +3,10 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
 const CFG = window.SCHOOL_CONFIG;
+const RECOVERY = /type=recovery/.test(location.hash);
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
 const FN = CFG.supabaseUrl + "/functions/v1/school-hook";
-const UI_VERSION = "3";
+const UI_VERSION = "4";
 
 // Languages offered at sign-up. Any two-letter code the translator supports works.
 const LANGS = [
@@ -22,7 +23,8 @@ const RTL = ["ar", "he", "fa", "ur"];
 
 // ---------- words on screen (English is the source; Spanish is hand-written; others are machine-translated once) ----------
 const EN = {
-  log_in: "Log in", sign_up: "Sign up", check_email: "Check your email", login_intro: "Welcome back. Enter your email and we'll send you a link to log in.", signup_intro: "New here? Enter your email and we'll send you a link to start your application.", no_account: "No account with that email yet. Tap Sign up.",
+  log_in: "Log in", sign_up: "Sign up", check_email: "Check your email", login_intro: "Welcome back. Log in with your email and password.", signup_intro: "New here? Choose a password to create your account and apply.", no_account: "No account with that email yet. Tap Sign up.",
+  password: "Password", forgot: "Forgot password?", forgot_intro: "Enter your email and we'll send you a link to choose a new password.", send_reset: "Send reset link", back_to_login: "Back to log in", new_password: "New password", pw_rule: "Use at least 8 characters.", bad_login: "Email or password is wrong.", confirm_first: "Please confirm your email first. Check your inbox for the link.", confirm_sent: "We sent you a link to confirm your email. Tap it once, then you can log in with your password.", reset_sent: "We sent you a link to choose a new password.", already_account: "You already have an account. Log in, or tap Forgot password to set one.",
   signin_title: "Sign in", signin_intro: "Enter your email and we'll send you a sign-in link.",
   email: "Email", send_code: "Email me a sign-in link", code: "Code from the email", sign_in: "Sign in",
   code_sent: "Check your email and tap the sign-in link. It can take a minute.", other_email: "Use a different email",
@@ -50,7 +52,8 @@ const EN = {
   free_plan: "Free access", founding_plan: "Founding student", standard_plan: "Standard",
 };
 const ES = {
-  log_in: "Entrar", sign_up: "Registrarse", check_email: "Revisa tu correo", login_intro: "Hola de nuevo. Escribe tu correo y te enviaremos un enlace para entrar.", signup_intro: "¿Eres nuevo? Escribe tu correo y te enviaremos un enlace para empezar tu solicitud.", no_account: "Todavía no hay una cuenta con ese correo. Toca Registrarse.",
+  log_in: "Entrar", sign_up: "Registrarse", check_email: "Revisa tu correo", login_intro: "Hola de nuevo. Entra con tu correo y contraseña.", signup_intro: "¿Eres nuevo? Elige una contraseña para crear tu cuenta y solicitar.", no_account: "Todavía no hay una cuenta con ese correo. Toca Registrarse.",
+  password: "Contraseña", forgot: "¿Olvidaste tu contraseña?", forgot_intro: "Escribe tu correo y te enviaremos un enlace para elegir una contraseña nueva.", send_reset: "Enviar enlace", back_to_login: "Volver a entrar", new_password: "Contraseña nueva", pw_rule: "Usa al menos 8 caracteres.", bad_login: "El correo o la contraseña no son correctos.", confirm_first: "Primero confirma tu correo. Busca el enlace en tu bandeja de entrada.", confirm_sent: "Te enviamos un enlace para confirmar tu correo. Tócalo una vez y luego podrás entrar con tu contraseña.", reset_sent: "Te enviamos un enlace para elegir una contraseña nueva.", already_account: "Ya tienes una cuenta. Entra, o toca ¿Olvidaste tu contraseña? para crear una.",
   signin_title: "Iniciar sesión", signin_intro: "Escribe tu correo y te enviaremos un enlace para entrar.",
   email: "Correo electrónico", send_code: "Enviarme un enlace", code: "Código del correo", sign_in: "Entrar",
   code_sent: "Revisa tu correo y toca el enlace para entrar. Puede tardar un minuto.", other_email: "Usar otro correo",
@@ -161,6 +164,7 @@ async function start() {
   await loadStrings(S.lang);
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return views.signin();
+  if (RECOVERY || S.authMode === "newpw") { S.authMode = "newpw"; return views.signin(); }
   await refreshWho();
   route();
 }
@@ -198,19 +202,28 @@ async function loadCounts() {
   if (navigator.setAppBadge) (counts.open + counts.apps ? navigator.setAppBadge(counts.open + counts.apps) : navigator.clearAppBadge()).catch(() => {});
 }
 
-// ---------- log in / sign up (email link, no password) ----------
+// ---------- log in / sign up (email + password) ----------
 views.signin = () => {
   S.who = null;
   const mode = S.authMode || "login";
-  frame({ title: CFG.fallbackName, tabs: false, body: `
-    <p class="muted" style="margin:0 0 12px;text-align:center;letter-spacing:.04em">${esc(CFG.tagline || "")}</p>
-    <div class="row" style="justify-content:flex-end;margin-bottom:10px"><span>🌐</span><div style="width:150px">${langSelect("lang", S.lang)}</div></div>
-    <div class="card">
-      ${S.sentCodeTo ? `
+  const pw = (id, ac) => `<label for="${id}">${esc(t("password"))}</label><input id="${id}" type="password" autocomplete="${ac}" minlength="8">`;
+  let inner;
+  if (mode === "sent") inner = `
         <h2 style="margin-top:0">📬 ${esc(t("check_email"))}</h2>
-        <p>${esc(t("code_sent"))}</p><p class="small muted">${esc(S.sentCodeTo)}</p>
-        <button class="link" data-a="otherEmail">${esc(t("other_email"))}</button>`
-      : `
+        <p>${esc(t(S.sentWhy === "reset" ? "reset_sent" : "confirm_sent"))}</p><p class="small muted">${esc(S.sentCodeTo || "")}</p>
+        <button class="link" data-a="authMode" data-id="login">${esc(t("back_to_login"))}</button>`;
+  else if (mode === "newpw") inner = `
+        <h2 style="margin-top:0">🔑 ${esc(t("new_password"))}</h2>
+        ${pw("pw1", "new-password")}
+        <button class="btn block" data-a="setNewPw">${esc(t("save"))}</button>`;
+  else if (mode === "forgot") inner = `
+        <h2 style="margin-top:0">${esc(t("forgot"))}</h2>
+        <p class="muted">${esc(t("forgot_intro"))}</p>
+        <label for="email">${esc(t("email"))}</label>
+        <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com">
+        <button class="btn block" data-a="sendReset">${esc(t("send_reset"))}</button>
+        <button class="link" data-a="authMode" data-id="login">${esc(t("back_to_login"))}</button>`;
+  else inner = `
         <div class="row" style="gap:8px;margin-bottom:14px">
           <button class="btn ${mode === "login" ? "" : "ghost"} grow" data-a="authMode" data-id="login">${esc(t("log_in"))}</button>
           <button class="btn ${mode === "signup" ? "" : "ghost"} grow" data-a="authMode" data-id="signup">${esc(t("sign_up"))}</button>
@@ -218,26 +231,59 @@ views.signin = () => {
         <p class="muted">${esc(t(mode === "login" ? "login_intro" : "signup_intro"))}</p>
         <label for="email">${esc(t("email"))}</label>
         <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com">
-        <button class="btn block" data-a="sendCode">${esc(t(mode === "login" ? "log_in" : "sign_up"))}</button>`}
-    </div>
+        ${pw("pw", mode === "login" ? "current-password" : "new-password")}
+        ${mode === "signup" ? `<p class="small muted">${esc(t("pw_rule"))}</p>` : ""}
+        <button class="btn block" data-a="${mode === "login" ? "doLogin" : "doSignup"}">${esc(t(mode === "login" ? "log_in" : "sign_up"))}</button>
+        ${mode === "login" ? `<button class="link" data-a="authMode" data-id="forgot">${esc(t("forgot"))}</button>` : ""}`;
+  frame({ title: CFG.fallbackName, tabs: false, body: `
+    <p class="muted" style="margin:0 0 12px;text-align:center;letter-spacing:.04em">${esc(CFG.tagline || "")}</p>
+    <div class="row" style="justify-content:flex-end;margin-bottom:10px"><span>🌐</span><div style="width:150px">${langSelect("lang", S.lang)}</div></div>
+    <div class="card">${inner}</div>
     <p class="small muted center" style="min-height:0">${esc(t("install_tip"))}</p>` });
   $("#lang").onchange = async (e) => { S.lang = e.target.value; localStorage.setItem("lang", S.lang); await loadStrings(S.lang); views.signin(); };
+  const go = $("[data-a=doLogin],[data-a=doSignup]");
+  if (go) $("#pw").addEventListener("keydown", (e) => { if (e.key === "Enter") go.click(); });
 };
 const A = {};
-A.authMode = (el) => { const e = $("#email")?.value; S.authMode = el.dataset.id; views.signin(); if (e) $("#email").value = e; };
-A.sendCode = async (el) => {
-  const email = $("#email").value.trim().toLowerCase();
-  if (!/^\S+@\S+\.\S+$/.test(email)) return toast(t("email"));
-  const signup = (S.authMode || "login") === "signup";
+const readEmail = () => { const e = ($("#email")?.value || "").trim().toLowerCase(); return /^\S+@\S+\.\S+$/.test(e) ? e : null; };
+A.authMode = (el) => { const e = $("#email")?.value; S.authMode = el.dataset.id; views.signin(); if (e && $("#email")) $("#email").value = e; };
+A.doLogin = async (el) => {
+  const email = readEmail(), password = $("#pw").value;
+  if (!email) return toast(t("email"));
+  if (!password) return toast(t("password"));
   el.disabled = true;
-  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: signup, emailRedirectTo: location.origin } });
+  const { error } = await sb.auth.signInWithPassword({ email, password });
   el.disabled = false;
-  if (error) {
-    console.error(error);
-    if (!signup && /signup|not found|not allowed/i.test(error.message || "")) { S.authMode = "signup"; views.signin(); $("#email").value = email; return toast(t("no_account")); }
-    return toast(error.message || t("error"));
-  }
-  S.sentCodeTo = email; views.signin();
+  if (error) { console.error(error); return toast(/confirm/i.test(error.message) ? t("confirm_first") : t("bad_login")); }
+  S.authMode = "login"; await refreshWho(); route();
+};
+A.doSignup = async (el) => {
+  const email = readEmail(), password = $("#pw").value;
+  if (!email) return toast(t("email"));
+  if (password.length < 8) return toast(t("pw_rule"));
+  el.disabled = true;
+  const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin } });
+  el.disabled = false;
+  if (error) { console.error(error); return toast(error.message || t("error")); }
+  if (data.user && !(data.user.identities || []).length) { S.authMode = "login"; views.signin(); $("#email").value = email; return toast(t("already_account")); }
+  if (data.session) { S.authMode = "login"; await refreshWho(); return route(); }
+  S.sentCodeTo = email; S.sentWhy = "confirm"; S.authMode = "sent"; views.signin();
+};
+A.sendReset = async (el) => {
+  const email = readEmail(); if (!email) return toast(t("email"));
+  el.disabled = true;
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin });
+  el.disabled = false;
+  if (error) { console.error(error); return toast(error.message || t("error")); }
+  S.sentCodeTo = email; S.sentWhy = "reset"; S.authMode = "sent"; views.signin();
+};
+A.setNewPw = async (el) => {
+  const password = $("#pw1").value; if (password.length < 8) return toast(t("pw_rule"));
+  el.disabled = true;
+  const { error } = await sb.auth.updateUser({ password });
+  el.disabled = false;
+  if (error) { console.error(error); return toast(error.message || t("error")); }
+  toast(t("saved")); S.authMode = "login"; await refreshWho(); route();
 };
 A.otherEmail = () => { S.sentCodeTo = null; views.signin(); };
 A.signOut = async () => { await unsubscribePush().catch(() => {}); await sb.auth.signOut(); S.who = null; views.signin(); };
@@ -738,6 +784,9 @@ views.me = async () => {
       <label for="sn">School name</label><input id="sn" type="text" value="${esc(schoolName())}">
       <button class="btn sm" data-a="saveSchool">Save</button>
       <p class="small muted">Founding price: $${esc(S.who.settings?.price_founding_cad || 9)} CAD a month. Payments: ${S.who.settings?.payments_on === "true" ? "on" : "not switched on yet (everyone approved has access)"}.</p></div>`}
+    <div class="card"><h3 style="margin-top:0">🔑 ${esc(t("password"))}</h3>
+      <label for="np">${esc(t("new_password"))}</label><input id="np" type="password" autocomplete="new-password" minlength="8">
+      <button class="btn sm" data-a="changePw">${esc(t("save"))}</button></div>
     <p class="small muted">${esc(t("signed_in_as", { email: S.who.email }))}</p>
     <button class="btn ghost block" data-a="signOut">${esc(t("sign_out"))}</button>
     <p class="small muted" style="margin-top:16px">${esc(t("install_tip"))}</p>` });
@@ -747,6 +796,11 @@ A.saveMe = async () => {
   if (error) return fail(error);
   S.who = data; S.lang = data.member.lang; localStorage.setItem("lang", S.lang); S.topicTr = {};
   await loadStrings(S.lang); toast(t("saved")); views.me();
+};
+A.changePw = async (el) => {
+  const password = $("#np").value; if (password.length < 8) return toast(t("pw_rule"));
+  el.disabled = true; const { error } = await sb.auth.updateUser({ password }); el.disabled = false;
+  if (error) return fail(error); $("#np").value = ""; toast(t("saved"));
 };
 A.saveSchool = async () => {
   const { error } = await sb.from("school_settings").update({ value: $("#sn").value.trim() }).eq("key", "school_name");
@@ -788,7 +842,7 @@ document.addEventListener("click", (e) => {
   if (A[a]) { e.preventDefault(); Promise.resolve(A[a](el)).catch(fail); }
 });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.who?.role) loadCounts().catch(() => {}); });
-sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { S.who = null; views.signin(); } });
+sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { S.who = null; views.signin(); } if (ev === "PASSWORD_RECOVERY") { S.authMode = "newpw"; setTimeout(() => views.signin(), 0); } });
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").then((r) => { swReg = r; }).catch(() => {});
