@@ -4,3 +4,6 @@
   X-Robots-Tag: noindex
 /sw.js
   Cache-Control: no-cache
+/testimonials-widget.js
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=300

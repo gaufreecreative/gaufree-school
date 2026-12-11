@@ -6,7 +6,7 @@ const CFG = window.SCHOOL_CONFIG;
 const RECOVERY = /type=recovery/.test(location.hash);
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
 const FN = CFG.supabaseUrl + "/functions/v1/school-hook";
-const UI_VERSION = "5";
+const UI_VERSION = "6";
 
 // Languages offered at sign-up. Any two-letter code the translator supports works.
 const LANGS = [
@@ -23,6 +23,7 @@ const RTL = ["ar", "he", "fa", "ur"];
 
 // ---------- words on screen (English is the source; Spanish is hand-written; others are machine-translated once) ----------
 const EN = {
+  share_t: "Share a testimonial", t_title: "Share your experience", t_intro: "Write a few words about learning here, in your own language. Your teacher reads it first. If approved, it may be shown on the school's website, translated for new students.", your_t: "Your testimonial", t_placeholder: "What did you learn? How has it helped you?", show_name: "Show my first name with it", t_thanks: "Thank you! Your teacher will read it soon.", t_pending: "Waiting for approval", t_approved: "Shown on the website", t_hidden: "Not shown", your_ts: "Your testimonials", students_say: "What students say", t_too_short: "Please write a little more.",
   log_in: "Log in", sign_up: "Sign up", check_email: "Check your email", login_intro: "Welcome back. Log in with your email and password.", signup_intro: "New here? Choose a password to create your account and apply.", no_account: "No account with that email yet. Tap Sign up.",
   password: "Password", forgot: "Forgot password?", forgot_intro: "Enter your email and we'll send you a link to choose a new password.", send_reset: "Send reset link", back_to_login: "Back to log in", new_password: "New password", pw_rule: "Use at least 8 characters.", bad_login: "Email or password is wrong.", confirm_first: "Please confirm your email first. Check your inbox for the link.", confirm_sent: "We sent you a link to confirm your email. Tap it once, then you can log in with your password.", reset_sent: "We sent you a link to choose a new password.", already_account: "You already have an account. Log in, or tap Forgot password to set one.",
   signin_title: "Sign in", signin_intro: "Enter your email and we'll send you a sign-in link.",
@@ -52,6 +53,7 @@ const EN = {
   free_plan: "Free access", founding_plan: "Founding student", standard_plan: "Standard",
 };
 const ES = {
+  share_t: "Compartir un testimonio", t_title: "Comparte tu experiencia", t_intro: "Escribe unas palabras sobre lo que has aprendido aquí, en tu idioma. Tu maestro lo lee primero. Si lo aprueba, puede mostrarse en el sitio web de la escuela, traducido para nuevos estudiantes.", your_t: "Tu testimonio", t_placeholder: "¿Qué aprendiste? ¿Cómo te ha ayudado?", show_name: "Mostrar mi nombre (solo el primero)", t_thanks: "¡Gracias! Tu maestro lo leerá pronto.", t_pending: "Esperando aprobación", t_approved: "Se muestra en el sitio web", t_hidden: "No se muestra", your_ts: "Tus testimonios", students_say: "Lo que dicen los estudiantes", t_too_short: "Escribe un poco más, por favor.",
   log_in: "Entrar", sign_up: "Registrarse", check_email: "Revisa tu correo", login_intro: "Hola de nuevo. Entra con tu correo y contraseña.", signup_intro: "¿Eres nuevo? Elige una contraseña para crear tu cuenta y solicitar.", no_account: "Todavía no hay una cuenta con ese correo. Toca Registrarse.",
   password: "Contraseña", forgot: "¿Olvidaste tu contraseña?", forgot_intro: "Escribe tu correo y te enviaremos un enlace para elegir una contraseña nueva.", send_reset: "Enviar enlace", back_to_login: "Volver a entrar", new_password: "Contraseña nueva", pw_rule: "Usa al menos 8 caracteres.", bad_login: "El correo o la contraseña no son correctos.", confirm_first: "Primero confirma tu correo. Busca el enlace en tu bandeja de entrada.", confirm_sent: "Te enviamos un enlace para confirmar tu correo. Tócalo una vez y luego podrás entrar con tu contraseña.", reset_sent: "Te enviamos un enlace para elegir una contraseña nueva.", already_account: "Ya tienes una cuenta. Entra, o toca ¿Olvidaste tu contraseña? para crear una.",
   signin_title: "Iniciar sesión", signin_intro: "Escribe tu correo y te enviaremos un enlace para entrar.",
@@ -188,6 +190,8 @@ function route() {
   if (h.startsWith("#p=")) { S.tab = isTeacher() ? "inbox" : "mine"; S.view = S.tab; go("post", h.slice(3)); }
   else if (h.startsWith("#l=")) { S.tab = isTeacher() ? "topics" : "learn"; S.view = S.tab; go(isTeacher() ? "editLesson" : "lesson", h.slice(3)); }
   else if (h === "#apps" && isTeacher()) tab("people");
+  else if (h === "#testimonials" && isTeacher()) { S.tab = "people"; S.view = "people"; go("reviews"); }
+  else if (h === "#testimonial" && !isTeacher()) { S.tab = "me"; S.view = "me"; go("testimonial"); }
   else tab(S.tab);
   history.replaceState(null, "", location.pathname);
 }
@@ -239,11 +243,25 @@ views.signin = () => {
     <p class="muted" style="margin:0 0 12px;text-align:center;letter-spacing:.04em">${esc(CFG.tagline || "")}</p>
     <div class="row" style="justify-content:flex-end;margin-bottom:10px"><span>🌐</span><div style="width:150px">${langSelect("lang", S.lang)}</div></div>
     <div class="card">${inner}</div>
+    <div id="tsts"></div>
     <p class="small muted center" style="min-height:0">${esc(t("install_tip"))}</p>` });
+  showTestimonials();
   $("#lang").onchange = async (e) => { S.lang = e.target.value; localStorage.setItem("lang", S.lang); await loadStrings(S.lang); views.signin(); };
   const go = $("[data-a=doLogin],[data-a=doSignup]");
   if (go) $("#pw").addEventListener("keydown", (e) => { if (e.key === "Enter") go.click(); });
 };
+async function showTestimonials() {
+  const box = $("#tsts"); if (!box) return;
+  try {
+    const lang = S.lang;
+    const r = await fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.supabaseKey }, body: JSON.stringify({ op: "testimonials", lang }) });
+    const j = await r.json();
+    if (!$("#tsts") || S.lang !== lang || !j.testimonials?.length) return;
+    $("#tsts").innerHTML = `<h2 style="text-align:center">⭐ ${esc(t("students_say"))}</h2>` + j.testimonials.slice(0, 6).map((x) => `<figure class="card tst">
+      <blockquote>“${esc(x.text)}”</blockquote>${x.original ? `<details class="small muted"><summary>${esc(t("show_original"))}</summary>${esc(x.original)}</details>` : ""}
+      <figcaption class="small muted">${x.name ? esc(x.name) + ", " : ""}${esc(langName(x.lang))}</figcaption></figure>`).join("");
+  } catch (_) { /* landing works without them */ }
+}
 const A = {};
 const readEmail = () => { const e = ($("#email")?.value || "").trim().toLowerCase(); return /^\S+@\S+\.\S+$/.test(e) ? e : null; };
 A.authMode = (el) => { const e = $("#email")?.value; S.authMode = el.dataset.id; views.signin(); if (e && $("#email")) $("#email").value = e; };
@@ -753,7 +771,9 @@ views.people = async () => {
   const studs = S.members.filter((m) => m.role === "student" && m.status === "approved");
   const others = S.members.filter((m) => m.role === "student" && (m.status === "declined" || m.status === "removed"));
   const planPill = (m) => `<span class="pill ${m.plan === "free" ? "ok" : "gold"}">${m.plan === "free" ? "Free" : m.plan === "founding" ? "Founding $" + (S.who.settings?.price_founding_cad || 9) : "Standard"}</span>`;
+  const { count: tp } = await sb.from("school_testimonials").select("id", { count: "exact", head: true }).eq("status", "pending");
   frame({ title: "Students", body: `
+    <button class="btn ghost block" data-a="openReviews">⭐ Testimonials ${tp ? `<span class="pill open">${tp} new</span>` : ""}</button>
     <h2>Applications ${pend.length ? `<span class="pill open">${pend.length}</span>` : ""}</h2>
     ${pend.map((m) => `<div class="card">
         <div class="row"><strong class="grow">${esc(m.display_name)}</strong><span class="pill">${esc(langName(m.lang))}</span></div>
@@ -786,6 +806,51 @@ A.removeStudent = async (el) => {
   const { error } = await sb.from("school_members").update({ status: "removed" }).eq("email", el.dataset.id); if (error) return fail(error); views.people();
 };
 
+// ---------- testimonials ----------
+A.openT = () => go("testimonial");
+A.openReviews = () => go("reviews");
+const tStatus = (s) => s === "approved" ? `<span class="pill ok">${esc(t("t_approved"))}</span>` : s === "hidden" ? `<span class="pill">${esc(t("t_hidden"))}</span>` : `<span class="pill gold">${esc(t("t_pending"))}</span>`;
+views.testimonial = async () => {
+  const { data: mine } = await sb.from("school_testimonials").select("id,body_orig,status,created_at").order("created_at", { ascending: false });
+  frame({ title: t("t_title"), back: true, body: `
+    <div class="card">
+      <p class="muted" style="margin-top:0">${esc(t("t_intro"))}</p>
+      <label for="tb">${esc(t("your_t"))}</label><textarea id="tb" rows="6" maxlength="1500" placeholder="${esc(t("t_placeholder"))}"></textarea>
+      <label for="tn">${esc(t("your_name"))}</label><input id="tn" type="text" value="${esc(me().display_name)}">
+      <label class="row" style="gap:8px;color:var(--cream)"><input id="ts" type="checkbox" checked style="width:20px;height:20px"> ${esc(t("show_name"))}</label>
+      <button class="btn block" data-a="sendT">${esc(t("send"))}</button>
+    </div>
+    ${(mine || []).length ? `<h2>${esc(t("your_ts"))}</h2>${mine.map((x) => `<div class="card"><p style="margin-top:0">${esc(x.body_orig)}</p>${tStatus(x.status)} <span class="small muted">${when(x.created_at)}</span></div>`).join("")}` : ""}` });
+};
+A.sendT = async (el) => {
+  const body = $("#tb").value.trim(); if (body.length < 10) return toast(t("t_too_short"));
+  el.disabled = true;
+  const { error } = await sb.from("school_testimonials").insert({ body_orig: body, display_name: $("#tn").value.trim() || me().display_name, show_name: $("#ts").checked, orig_lang: me().lang });
+  el.disabled = false;
+  if (error) return fail(error);
+  toast(t("t_thanks")); views.testimonial();
+};
+views.reviews = async () => {
+  loading("Testimonials");
+  const { data, error } = await sb.from("school_testimonials").select("*").order("created_at", { ascending: false });
+  if (error) throw error;
+  const card = (x) => `<div class="card">
+      <div class="row"><strong class="grow">${esc(x.display_name)}</strong>${tStatus(x.status)}</div>
+      <div class="small muted">${esc(x.student_email)} · ${esc(langName(x.orig_lang))} · ${when(x.created_at)} · ${x.show_name ? "name OK to show" : "no name"}</div>
+      <p>${esc(x.orig_lang !== "en" && x.body_en ? x.body_en : x.body_orig)}</p>
+      ${x.orig_lang !== "en" ? `<details class="small muted"><summary>Original</summary>${esc(x.body_orig)}</details>` : ""}
+      <div class="btns">${x.status !== "approved" ? `<button class="btn sm ok" data-a="decideT" data-id="${x.id}" data-v="approved">Show on website</button>` : ""}
+        ${x.status !== "hidden" ? `<button class="btn sm ghost" data-a="decideT" data-id="${x.id}" data-v="hidden">Hide</button>` : ""}</div>
+    </div>`;
+  frame({ title: "Testimonials", back: true, body: `
+    <p class="small muted">Approved ones show on the sign-in page and the website widget, translated for each reader. First name only, and only if the student allowed it.</p>
+    ${(data || []).map(card).join("") || `<div class="empty">No testimonials yet. Students share them from their Me tab, or with the link ${esc(location.origin)}/#testimonial</div>`}` });
+};
+A.decideT = async (el) => {
+  const { error } = await sb.from("school_testimonials").update({ status: el.dataset.v, decided_at: new Date().toISOString() }).eq("id", el.dataset.id);
+  if (error) return fail(error); toast(el.dataset.v === "approved" ? "Showing" : "Hidden"); views.reviews();
+};
+
 // ---------- me / settings ----------
 views.me = async () => {
   const m = me();
@@ -803,6 +868,7 @@ views.me = async () => {
         pushOn ? `<p>${esc(t("alerts_on"))} ✓</p><button class="btn sm ghost" data-a="testPush">${esc(t("alerts_test"))}</button>` :
         `<button class="btn block" data-a="enablePush">${esc(t("alerts_off"))}</button>`}
     </div>
+    ${!isTeacher() ? `<button class="btn ghost block" data-a="openT" style="margin-bottom:8px">⭐ ${esc(t("share_t"))}</button>` : ""}
     ${!isTeacher() ? `<button class="btn ghost block" data-a="reportBug">🐞 ${esc(t("report_bug"))}</button>` : ""}
     ${!isTeacher() ? `<div class="card small"><span class="pill ${m.plan === "free" ? "ok" : "gold"}">${esc(m.plan === "free" ? t("free_plan") : m.plan === "founding" ? t("founding_plan") : t("standard_plan"))}</span></div>` : `
     <div class="card"><h3 style="margin-top:0">School</h3>

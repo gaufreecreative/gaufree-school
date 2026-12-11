@@ -110,3 +110,6 @@ nav.tabs button.on .e{transform:scale(1.08)}
 .empty{text-align:center;color:var(--dim);padding:28px 10px}
 .hr{height:1px;background:var(--line);margin:16px 0}
 .langbtn{background:var(--faint);border:0;border-radius:99px;padding:6px 10px;font-size:14px;cursor:pointer}
+.tst{margin:10px 0}
+.tst blockquote{margin:0 0 6px;font-size:16px;line-height:1.5}
+.tst figcaption{margin-top:4px}

@@ -256,6 +256,21 @@ Deno.serve(async (req) => {
         if (!LANG.test(body.lang || "")) return json({ error: "lang" }, 400);
         return json({ strings: body.lang === "en" ? {} : await uiTr(body.lang) });
       }
+      if (body.op === "testimonials") {
+        // public: approved testimonials, translated into the reader's language and cached
+        const want = (LANG.test(body.lang || "") ? body.lang : "en") as Lang;
+        const { data: rows } = await sb.from("school_testimonials").select("id,display_name,show_name,orig_lang,body_orig,body_en,tr,created_at").eq("status", "approved").order("created_at", { ascending: false }).limit(30);
+        const out = [];
+        for (const r of rows ?? []) {
+          let text = r.orig_lang === want ? r.body_orig : want === "en" && r.body_en ? r.body_en : r.tr?.[want];
+          if (!text) {
+            try { text = await translate(r.body_orig, r.orig_lang as Lang, want); await sb.from("school_testimonials").update({ tr: { ...(r.tr || {}), [want]: text } }).eq("id", r.id); }
+            catch (_) { text = r.body_orig; }
+          }
+          out.push({ id: r.id, name: r.show_name ? String(r.display_name).split(" ")[0] : null, text, original: r.orig_lang !== want ? r.body_orig : null, lang: r.orig_lang, date: r.created_at });
+        }
+        return json({ school: c.school_name || "School", url: app, testimonials: out });
+      }
       const auth = req.headers.get("Authorization") || "";
       const { data: u } = await sb.auth.getUser(auth.replace(/^Bearer /, ""));
       const me = m.by(u?.user?.email ?? "");
@@ -308,6 +323,13 @@ Deno.serve(async (req) => {
         await push(S.email, { title: `${T.display_name} ${ui(S.lang).replied}`, body: clip(r.body_s, 160), url: app + "#p=" + p!.id, tag: "school-" + p!.id });
       } else {
         await push(T.email, { title: `${S.display_name} replied`, body: clip(r.body_t, 160), url: app + "#p=" + p!.id, tag: "school-" + p!.id, badge: await openCount() });
+      }
+    } else if (body.table === "school_testimonials") {
+      const { data: t } = await sb.from("school_testimonials").select("id,display_name,orig_lang,body_orig").eq("id", body.id).single();
+      if (t) {
+        const en = t.orig_lang === "en" ? t.body_orig : await translate(t.body_orig, t.orig_lang as Lang, "en" as Lang).catch(() => null);
+        if (en) await sb.from("school_testimonials").update({ body_en: en }).eq("id", t.id);
+        if (T) await push(T.email, { title: `⭐ ${t.display_name} left a testimonial`, body: clip(en || t.body_orig, 160), url: app + "#testimonials", tag: "school-t-" + t.id });
       }
     } else if (body.table === "school_lessons") {
       const { data: l } = await sb.from("school_lessons").select("id,title,student_email,posted").eq("id", body.id).single();
