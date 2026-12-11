@@ -1,4 +1,4 @@
-# GauFree Tech School
+# Off-Script: A GauFree Academy
 
 A phone-first online school: people apply, the teacher approves them, and lessons, questions and answers are translated into each student's language.
 

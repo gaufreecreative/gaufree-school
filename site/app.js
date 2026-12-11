@@ -200,6 +200,7 @@ async function loadCounts() {
 views.signin = () => {
   S.who = null;
   frame({ title: CFG.fallbackName, tabs: false, body: `
+    <p class="muted" style="margin:0 0 12px;text-align:center;letter-spacing:.04em">${esc(CFG.tagline || "")}</p>
     <div class="card">
       <div class="row"><div class="grow"><h2 style="margin:0">${esc(t("signin_title"))}</h2></div>
       <span>🌐</span><div style="width:150px">${langSelect("lang", S.lang)}</div></div>
