@@ -113,3 +113,6 @@ nav.tabs button.on .e{transform:scale(1.08)}
 .tst{margin:10px 0}
 .tst blockquote{margin:0 0 6px;font-size:16px;line-height:1.5}
 .tst figcaption{margin-top:4px}
+.lesson table{display:block;overflow-x:auto;border-collapse:collapse;font-size:14px;margin:10px 0;max-width:100%}
+.lesson th,.lesson td{border:1px solid #e2d8c8;padding:6px 8px;text-align:left;vertical-align:top;min-width:110px}
+.lesson th{background:#f3ecdf}

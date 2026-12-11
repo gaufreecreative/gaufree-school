@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CCTV storage and bandwidth estimator</title>
+<style>
+:root{--bg:#f7f2ea;--ink:#1d1b19;--mute:#6b645b;--teal:#0e7c7b;--line:#e2d8c8}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);padding:12px}
+h3{margin:0 0 6px;font-size:17px}.mute{color:var(--mute);font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
+input[type=range]{width:100%;accent-color:var(--teal)}select{font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);background:#fff;width:100%}
+label{display:block;margin-top:8px;font-size:14px}.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.big{font-size:28px;font-weight:800;color:var(--teal)}.k{font-size:12px;color:var(--mute)}.v{font-weight:700}
+</style></head><body>
+<h3>Storage and bandwidth estimator</h3>
+<div class="mute">How big a hard drive does the recorder need? Change the settings and watch the total.</div>
+<div class="card">
+<label>Cameras: <b id="nv"></b></label><input type="range" id="n" min="1" max="32" value="6">
+<div class="g">
+<label>Resolution<select id="res"><option value="4">2 MP (1080p)</option><option value="6" selected>4 MP</option><option value="12">8 MP / 4K</option></select></label>
+<label>Compression<select id="codec"><option value="1">H.264</option><option value="0.55" selected>H.265</option></select></label>
+</div>
+<label>Frames per second: <b id="fpsv"></b></label><input type="range" id="fps" min="5" max="30" step="5" value="15">
+<label>Recording: <b id="actv"></b></label><input type="range" id="act" min="10" max="100" step="5" value="100">
+<label>Keep footage for: <b id="dv"></b></label><input type="range" id="days" min="7" max="90" value="30">
+</div>
+<div class="card">
+<div class="k">Storage needed</div><div class="big" id="tb"></div>
+<div class="g" style="margin-top:6px">
+<div><div class="k">Per camera</div><div class="v" id="per"></div></div>
+<div><div class="k">Network traffic into the recorder</div><div class="v" id="bw"></div></div>
+</div>
+<div class="mute" style="margin-top:8px" id="tip"></div>
+</div>
+<div class="mute" style="margin-top:8px">Bitrates are rough averages for a moderately busy scene. Night noise, rain, trees moving and busy streets push them up. Use the recorder maker's calculator for a quote, and add about 20% spare.</div>
+<script>
+const $=s=>document.querySelector(s);
+function draw(){
+ const n=+$("#n").value,base=+$("#res").value,codec=+$("#codec").value,fps=+$("#fps").value,act=+$("#act").value/100,days=+$("#days").value;
+ const mbps=base*codec*(0.35+0.65*fps/15); // per camera, Mbps
+ const gbDay=mbps*86400*act/8/1000, tb=gbDay*days*n/1000;
+ $("#nv").textContent=n;$("#fpsv").textContent=fps+" fps";$("#dv").textContent=days+" days";
+ $("#actv").textContent=act===1?"Continuous (24/7)":"Motion only, about "+Math.round(act*100)+"% of the day";
+ $("#tb").textContent=(tb<1?Math.round(tb*1000)+" GB":tb.toFixed(1)+" TB");
+ $("#per").textContent=mbps.toFixed(1)+" Mbps · "+Math.round(gbDay)+" GB/day";
+ $("#bw").textContent=(mbps*n).toFixed(0)+" Mbps";
+ $("#tip").textContent=mbps*n>800?"That's a lot of traffic: plan gigabit uplinks with headroom, or split cameras across switches.":tb>16?"Large: look at a recorder with several drive bays, using surveillance-rated drives.":"Pick a surveillance-rated drive one size up from this number so you have spare room.";
+}
+document.querySelectorAll("input,select").forEach(e=>e.addEventListener("input",draw));draw();
+</script></body></html>

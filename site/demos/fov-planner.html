@@ -1,0 +1,89 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Camera field-of-view and pixel density planner</title>
+<style>
+:root{--bg:#f7f2ea;--ink:#1d1b19;--mute:#6b645b;--acc:#c85a22;--teal:#0e7c7b;--line:#e2d8c8}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);padding:12px}
+h3{margin:0 0 6px;font-size:17px}.mute{color:var(--mute);font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
+input[type=range]{width:100%;accent-color:var(--teal)}select{font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);background:#fff;width:100%}
+label{display:block;margin-top:8px;font-size:14px}
+svg{width:100%;display:block;touch-action:none}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.k{font-size:12px;color:var(--mute)}.v{font-weight:700;font-size:16px}
+.row{display:flex;gap:12px;align-items:center}
+canvas{image-rendering:pixelated;border-radius:8px;border:1px solid var(--line);background:#ddd}
+.lvl{display:inline-block;padding:2px 8px;border-radius:99px;font-weight:700;font-size:13px;color:#fff}
+.legend span{display:inline-flex;align-items:center;gap:4px;margin-right:10px;font-size:12px}.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+</style></head><body>
+<h3>Field of view and pixel density planner</h3>
+<div class="mute">Top-down view. Pick a camera and a lens, then drag the person along the floor. The coloured bands show how far each DORI level reaches (IEC 62676-4).</div>
+<div class="card">
+<svg viewBox="0 0 340 200" id="sv"></svg>
+<div class="legend"><span><i style="background:#2e8b57"></i>Identify</span><span><i style="background:#0e7c7b"></i>Recognise</span><span><i style="background:#d08a1a"></i>Observe</span><span><i style="background:#c0392b"></i>Detect</span></div>
+</div>
+<div class="card">
+<div class="g">
+<div><label>Camera resolution<select id="res">
+<option value="1920">2 MP (1920×1080)</option><option value="2560" selected>4 MP (2560×1440)</option><option value="3840">8 MP / 4K (3840×2160)</option><option value="1280">1 MP / 720p (1280×720)</option></select></label></div>
+<div><label>Units<select id="un"><option value="m">Metres</option><option value="ft">Feet</option></select></label></div>
+</div>
+<label>Lens: <b id="fv"></b> → horizontal view <b id="hv"></b></label><input type="range" id="f" min="2.8" max="12" step="0.1" value="2.8">
+</div>
+<div class="card">
+<div class="row">
+<canvas id="face" width="160" height="200" style="width:96px;height:120px"></canvas>
+<div style="flex:1">
+<div class="k">Person is</div><div class="v" id="dist"></div>
+<div class="k" style="margin-top:4px">Scene width there</div><div class="v" id="sw"></div>
+<div class="k" style="margin-top:4px">Pixel density</div><div class="v" id="ppm"></div>
+<div style="margin-top:6px" id="lv"></div>
+</div></div>
+<div class="mute" style="margin-top:8px" id="note"></div>
+</div>
+<div class="mute" style="margin-top:8px">Lens maths assumes a common 1/2.8" sensor (about 5.6 mm wide) and no distortion. Real wide lenses show a little more. Always check the camera's spec sheet for its exact angle.</div>
+<script>
+const $=s=>document.querySelector(s);
+const L=[{n:"Identify",ppm:250,c:"#2e8b57",t:"Enough detail to identify a person you don't know, beyond reasonable doubt."},{n:"Recognise",ppm:125,c:"#0e7c7b",t:"Enough to tell whether this is someone you've seen before."},{n:"Observe",ppm:62,c:"#d08a1a",t:"You can see what the person is doing and some clothing details."},{n:"Detect",ppm:25,c:"#c0392b",t:"You can tell a person is there, not who it is."}];
+const SW=5.6, MAXD=40; let d=6, drag=false;
+const hfov=f=>2*Math.atan(SW/(2*f));
+const fmt=(m)=>$("#un").value==="ft"?(m*3.281).toFixed(m<3?1:0)+" ft":(m<10?m.toFixed(1):m.toFixed(0))+" m";
+const ppmFmt=p=>$("#un").value==="ft"?Math.round(p/3.281)+" px/ft":Math.round(p)+" px/m";
+function draw(){
+ const f=+$("#f").value,res=+$("#res").value,h=hfov(f);
+ $("#fv").textContent=f.toFixed(1)+" mm";$("#hv").textContent=Math.round(h*180/Math.PI)+"°";
+ const reach=p=>res/(p*2*Math.tan(h/2));
+ const maxShow=Math.min(MAXD,Math.max(reach(25)*1.1,8));
+ const ox=18,oy=100,sc=310/maxShow;
+ let s=`<rect width="340" height="200" fill="#fbf8f2"/>`;
+ for(let m=0;m<=maxShow;m+=maxShow>20?5:(maxShow>10?2:1)){const x=ox+m*sc;s+=`<line x1="${x}" y1="10" x2="${x}" y2="190" stroke="#eee5d6"/><text x="${x+2}" y="196" font-size="9" fill="#9a907f">${$("#un").value==="ft"?Math.round(m*3.281)+"ft":m+"m"}</text>`;}
+ let prev=0;
+ [...L].forEach(l=>{const r=Math.min(reach(l.ppm),maxShow);if(r<=prev)return;const t=Math.tan(h/2);
+   const a=ox+prev*sc,b=ox+r*sc,ya=Math.min(prev*sc*t,95),yb=Math.min(r*sc*t,95);
+   s+=`<polygon points="${a},${oy-ya} ${b},${oy-yb} ${b},${oy+yb} ${a},${oy+ya}" fill="${l.c}" fill-opacity=".28" stroke="${l.c}" stroke-opacity=".5"/>`;prev=r;});
+ const t=Math.tan(h/2),e=Math.min(maxShow*sc*t,95);
+ s+=`<line x1="${ox}" y1="${oy}" x2="${ox+maxShow*sc}" y2="${oy-e}" stroke="#999" stroke-dasharray="3 3"/><line x1="${ox}" y1="${oy}" x2="${ox+maxShow*sc}" y2="${oy+e}" stroke="#999" stroke-dasharray="3 3"/>`;
+ s+=`<rect x="${ox-14}" y="${oy-7}" width="16" height="14" rx="3" fill="#1d1b19"/><circle cx="${ox+2}" cy="${oy}" r="4" fill="#555"/>`;
+ d=Math.min(d,maxShow);const px=ox+d*sc;
+ s+=`<g id="p" style="cursor:grab"><circle cx="${px}" cy="${oy}" r="13" fill="#c85a22" fill-opacity=".15"/><circle cx="${px}" cy="${oy}" r="7" fill="#c85a22"/><text x="${px}" y="${oy-16}" text-anchor="middle" font-size="10" fill="#c85a22">drag me</text></g>`;
+ $("#sv").innerHTML=s;$("#sv").dataset.sc=sc;$("#sv").dataset.max=maxShow;
+ const width=2*d*t,ppm=res/width,lvl=L.find(l=>ppm>=l.ppm);
+ $("#dist").textContent=fmt(d)+" from the camera";$("#sw").textContent=fmt(width)+" wide";$("#ppm").textContent=ppmFmt(ppm);
+ $("#lv").innerHTML=lvl?`<span class="lvl" style="background:${lvl.c}">${lvl.n}</span>`:`<span class="lvl" style="background:#888">Below Detect</span>`;
+ $("#note").textContent=lvl?lvl.t:"Too few pixels to be sure anyone is there. Move closer, zoom in, or add a camera.";
+ face(ppm);
+}
+function face(ppm){
+ const n=Math.max(1,Math.round(ppm*0.16));const c=document.createElement("canvas");c.width=n;c.height=Math.max(1,Math.round(n*1.25));
+ const g=c.getContext("2d");g.scale(n/160,c.height/200);
+ g.fillStyle="#c9d6e3";g.fillRect(0,0,160,200);g.fillStyle="#3b2a20";g.beginPath();g.ellipse(80,70,58,62,0,0,7);g.fill();
+ g.fillStyle="#e0b48f";g.beginPath();g.ellipse(80,92,48,60,0,0,7);g.fill();g.fillStyle="#1d1b19";g.beginPath();g.arc(62,86,6,0,7);g.arc(98,86,6,0,7);g.fill();
+ g.strokeStyle="#6b3b2a";g.lineWidth=5;g.beginPath();g.moveTo(54,72);g.lineTo(70,70);g.moveTo(90,70);g.lineTo(106,72);g.stroke();
+ g.strokeStyle="#9c5b43";g.lineWidth=4;g.beginPath();g.arc(80,118,16,.2,2.9);g.stroke();g.fillStyle="#2f4f6f";g.fillRect(20,160,120,40);
+ const o=$("#face").getContext("2d");o.imageSmoothingEnabled=false;o.clearRect(0,0,160,200);o.drawImage(c,0,0,160,200);
+}
+function pos(ev){const r=$("#sv").getBoundingClientRect();const x=(ev.clientX-r.left)*340/r.width;d=Math.max(0.5,Math.min(+$("#sv").dataset.max,(x-18)/+$("#sv").dataset.sc));draw();}
+$("#sv").addEventListener("pointerdown",e=>{drag=true;$("#sv").setPointerCapture(e.pointerId);pos(e);});
+$("#sv").addEventListener("pointermove",e=>{if(drag)pos(e);});
+$("#sv").addEventListener("pointerup",()=>drag=false);
+["#f","#res","#un"].forEach(s=>$(s).addEventListener("input",draw));
+draw();
+</script></body></html>
