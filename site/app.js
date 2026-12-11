@@ -5,7 +5,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const CFG = window.SCHOOL_CONFIG;
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
 const FN = CFG.supabaseUrl + "/functions/v1/school-hook";
-const UI_VERSION = "2";
+const UI_VERSION = "3";
 
 // Languages offered at sign-up. Any two-letter code the translator supports works.
 const LANGS = [
@@ -22,6 +22,7 @@ const RTL = ["ar", "he", "fa", "ur"];
 
 // ---------- words on screen (English is the source; Spanish is hand-written; others are machine-translated once) ----------
 const EN = {
+  log_in: "Log in", sign_up: "Sign up", check_email: "Check your email", login_intro: "Welcome back. Enter your email and we'll send you a link to log in.", signup_intro: "New here? Enter your email and we'll send you a link to start your application.", no_account: "No account with that email yet. Tap Sign up.",
   signin_title: "Sign in", signin_intro: "Enter your email and we'll send you a sign-in link.",
   email: "Email", send_code: "Email me a sign-in link", code: "Code from the email", sign_in: "Sign in",
   code_sent: "Check your email and tap the sign-in link. It can take a minute.", other_email: "Use a different email",
@@ -49,6 +50,7 @@ const EN = {
   free_plan: "Free access", founding_plan: "Founding student", standard_plan: "Standard",
 };
 const ES = {
+  log_in: "Entrar", sign_up: "Registrarse", check_email: "Revisa tu correo", login_intro: "Hola de nuevo. Escribe tu correo y te enviaremos un enlace para entrar.", signup_intro: "¿Eres nuevo? Escribe tu correo y te enviaremos un enlace para empezar tu solicitud.", no_account: "Todavía no hay una cuenta con ese correo. Toca Registrarse.",
   signin_title: "Iniciar sesión", signin_intro: "Escribe tu correo y te enviaremos un enlace para entrar.",
   email: "Correo electrónico", send_code: "Enviarme un enlace", code: "Código del correo", sign_in: "Entrar",
   code_sent: "Revisa tu correo y toca el enlace para entrar. Puede tardar un minuto.", other_email: "Usar otro correo",
@@ -196,47 +198,48 @@ async function loadCounts() {
   if (navigator.setAppBadge) (counts.open + counts.apps ? navigator.setAppBadge(counts.open + counts.apps) : navigator.clearAppBadge()).catch(() => {});
 }
 
-// ---------- sign in (email code, no password) ----------
+// ---------- log in / sign up (email link, no password) ----------
 views.signin = () => {
   S.who = null;
+  const mode = S.authMode || "login";
   frame({ title: CFG.fallbackName, tabs: false, body: `
     <p class="muted" style="margin:0 0 12px;text-align:center;letter-spacing:.04em">${esc(CFG.tagline || "")}</p>
+    <div class="row" style="justify-content:flex-end;margin-bottom:10px"><span>🌐</span><div style="width:150px">${langSelect("lang", S.lang)}</div></div>
     <div class="card">
-      <div class="row"><div class="grow"><h2 style="margin:0">${esc(t("signin_title"))}</h2></div>
-      <span>🌐</span><div style="width:150px">${langSelect("lang", S.lang)}</div></div>
-      <p class="muted">${esc(t("signin_intro"))}</p>
       ${S.sentCodeTo ? `
+        <h2 style="margin-top:0">📬 ${esc(t("check_email"))}</h2>
         <p>${esc(t("code_sent"))}</p><p class="small muted">${esc(S.sentCodeTo)}</p>
         <button class="link" data-a="otherEmail">${esc(t("other_email"))}</button>`
       : `
+        <div class="row" style="gap:8px;margin-bottom:14px">
+          <button class="btn ${mode === "login" ? "" : "ghost"} grow" data-a="authMode" data-id="login">${esc(t("log_in"))}</button>
+          <button class="btn ${mode === "signup" ? "" : "ghost"} grow" data-a="authMode" data-id="signup">${esc(t("sign_up"))}</button>
+        </div>
+        <p class="muted">${esc(t(mode === "login" ? "login_intro" : "signup_intro"))}</p>
         <label for="email">${esc(t("email"))}</label>
         <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com">
-        <button class="btn block" data-a="sendCode">${esc(t("send_code"))}</button>`}
+        <button class="btn block" data-a="sendCode">${esc(t(mode === "login" ? "log_in" : "sign_up"))}</button>`}
     </div>
     <p class="small muted center" style="min-height:0">${esc(t("install_tip"))}</p>` });
   $("#lang").onchange = async (e) => { S.lang = e.target.value; localStorage.setItem("lang", S.lang); await loadStrings(S.lang); views.signin(); };
 };
 const A = {};
+A.authMode = (el) => { const e = $("#email")?.value; S.authMode = el.dataset.id; views.signin(); if (e) $("#email").value = e; };
 A.sendCode = async (el) => {
   const email = $("#email").value.trim().toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(email)) return toast(t("email"));
+  const signup = (S.authMode || "login") === "signup";
   el.disabled = true;
-  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin } });
+  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: signup, emailRedirectTo: location.origin } });
   el.disabled = false;
-  if (error) { console.error(error); return toast(error.message || t("error")); }
+  if (error) {
+    console.error(error);
+    if (!signup && /signup|not found|not allowed/i.test(error.message || "")) { S.authMode = "signup"; views.signin(); $("#email").value = email; return toast(t("no_account")); }
+    return toast(error.message || t("error"));
+  }
   S.sentCodeTo = email; views.signin();
 };
 A.otherEmail = () => { S.sentCodeTo = null; views.signin(); };
-A.verify = async (el) => {
-  const token = $("#code").value.replace(/\D/g, "");
-  if (token.length < 6) return;
-  el.disabled = true;
-  const { error } = await sb.auth.verifyOtp({ email: S.sentCodeTo, token, type: "email" });
-  el.disabled = false;
-  if (error) { console.error(error); return toast(error.message || t("error")); }
-  S.sentCodeTo = null;
-  await refreshWho(); route();
-};
 A.signOut = async () => { await unsubscribePush().catch(() => {}); await sb.auth.signOut(); S.who = null; views.signin(); };
 
 // ---------- apply / waiting ----------
