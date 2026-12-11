@@ -465,6 +465,9 @@ views.ask = async () => {
 };
 A.askKind = (el) => { S.askKind = el.dataset.id; views.ask(); };
 A.reportBug = () => { S.askKind = "bug"; tab("ask"); };
+// Bug reports carry device details at the end in backticks (so they aren't translated). Show them as a small note.
+const splitCtx = (s) => { const v = String(s ?? ""); const m = v.match(/\s*`(Device:[^`]*)`\s*$/); return m ? [v.slice(0, m.index), m[1]] : [v, null]; };
+const bodyHtml = (s) => { const [b, c] = splitCtx(s); return esc(b) + (c ? `<div class="small muted" style="margin-top:6px">🛠 ${esc(c)}</div>` : ""); };
 function bugContext() {
   const ua = navigator.userAgent;
   const os = /iPhone|iPad/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS/.test(ua) ? "Mac" : "Other";
@@ -491,7 +494,7 @@ views.mine = async () => {
     <div class="card tap" data-a="openPost" data-id="${p.id}">
       <div class="row"><span class="pill ${p.status === "open" ? "open" : "ok"}">${esc(p.status === "open" ? t("waiting") : t("answered"))}</span>
       <span class="grow"></span><span class="small muted">${when(p.created_at)}</span></div>
-      <p class="clamp">${esc(p.body_s || p.body_orig)}</p>
+      <p class="clamp">${esc(splitCtx(p.body_s || p.body_orig)[0])}</p>
     </div>`).join("") : `<div class="empty">${esc(t("no_questions"))}</div>` });
 };
 A.openPost = (el) => go("post", el.dataset.id);
@@ -515,8 +518,8 @@ views.post = async (id, tries = 0) => {
     const who = mine ? t("you") : (teacher ? studentName : (S.who.teacher?.name || ""));
     const showOrig = x.orig_lang !== myLang && text;
     return `<div class="msg ${mine ? "me" : "them"}" id="m-${x.id}">
-      ${text ? esc(text) : `<span class="muted">${esc(t("translating"))}</span>`}
-      ${showOrig ? `<div class="orig">${esc(x.body_orig)} <span class="pill">${esc(langName(x.orig_lang))}</span></div>` : ""}
+      ${text ? bodyHtml(text) : `<span class="muted">${esc(t("translating"))}</span>`}
+      ${showOrig ? `<div class="orig">${bodyHtml(x.body_orig)} <span class="pill">${esc(langName(x.orig_lang))}</span></div>` : ""}
       <div class="meta">${esc(who)} · ${when(x.created_at)}${showOrig ? ` · <button class="link small" data-a="toggleOrig" data-id="m-${x.id}">${esc(t("show_original"))}</button>` : ""}</div></div>`;
   };
   let lessonLink = "";
@@ -576,7 +579,7 @@ views.inbox = async () => {
           ${p.kind === "work" ? `<span class="pill gold">Work</span>` : p.kind === "bug" ? `<span class="pill open">🐞 Bug</span>` : ""}
           ${s && s.lang !== (S.who.teacher?.lang || "en") ? `<span class="pill">${esc(langName(s.lang))}</span>` : ""}
           <span class="small muted">${when(p.created_at)}</span></div>
-        <p class="clamp">${esc(p.body_t || "Translating…")}</p>
+        <p class="clamp">${esc(splitCtx(p.body_t || "Translating…")[0])}</p>
       </div>`; }).join("") : `<div class="empty">${filter === "open" ? "All caught up. No questions waiting." : "Nothing here yet."}</div>`}` });
   loadCounts();
 };

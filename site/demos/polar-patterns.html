@@ -43,7 +43,8 @@ function xy(a,r){const t=(a-90)*Math.PI/180;return [r*Math.cos(t),r*Math.sin(t)]
 function draw(){sv.innerHTML="";
  [30,60,90,120,150].forEach(r=>el("circle",{cx:0,cy:0,r,fill:"none",stroke:"#eee"}));
  for(let a=0;a<360;a+=30){const [x,y]=xy(a,150);el("line",{x1:0,y1:0,x2:x,y2:y,stroke:"#f0f0f0"});const [tx,ty]=xy(a,138);if(a%90===0){const t=el("text",{x:tx,y:ty+4,"text-anchor":"middle","font-size":10,fill:"#999"});t.textContent=a+"°"}}
- let d="",d2="";for(let a=0;a<=360;a+=2){const s=sens(a);const r=Math.abs(s)*120;const [x,y]=xy(a,r);const seg=(a?"L":"M")+x.toFixed(1)+" "+y.toFixed(1);if(s>=0)d+=seg;else d2+=seg}
+ const lobe=(from,want)=>{let out="";for(let a=from;a<=from+360;a+=2){const v=sens(a);if((v>=0)!==want)continue;const [x,y]=xy(a,Math.abs(v)*120);out+=(out?"L":"M")+x.toFixed(1)+" "+y.toFixed(1)}return out?out+"Z":""};
+ const d=lobe(-180,true),d2=lobe(0,false);
  el("path",{d,fill:"rgba(14,124,123,.15)",stroke:"#0e7c7b","stroke-width":2.5});
  if(cur!=="cardioid"&&cur!=="omni")el("path",{d:d2,fill:"rgba(200,90,34,.12)",stroke:"#c85a22","stroke-width":2,"stroke-dasharray":"5 4"});
  el("rect",{x:-6,y:-14,width:12,height:24,rx:6,fill:"#333"});el("line",{x1:0,y1:10,x2:0,y2:22,stroke:"#333","stroke-width":3});
