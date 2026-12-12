@@ -129,11 +129,3 @@ body{background:linear-gradient(180deg,#EEF2F6 0,#F6F2EA 320px) fixed}
 .check input{width:20px;height:20px;flex:none;margin-top:1px;accent-color:var(--robin)}
 .card.note{background:var(--mist);border-color:rgba(78,106,142,.25)}
 .btn.ghost{background:var(--mist);color:var(--cream)}
-.hero{text-align:center;margin:4px 0 14px}
-.hero img{display:block;margin:0 auto;height:auto}
-.hero-name{font-family:"Playfair Display",Georgia,serif;font-size:26px;font-weight:600;margin-top:2px}
-.hero-tag{color:var(--dim);letter-spacing:.06em;font-size:14px}
-footer.gf{display:flex;align-items:center;justify-content:center;gap:8px;margin:22px 0 8px;opacity:.9}
-footer.gf .gau,footer.gf .free{font-family:"Playfair Display",Georgia,serif;font-weight:700;font-size:20px;color:#4E6A8E}
-footer.gf .free{color:#D98A5A}
-.gf-tag{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}

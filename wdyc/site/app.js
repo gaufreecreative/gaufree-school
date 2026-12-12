@@ -216,13 +216,12 @@ views.signin = () => {
         <button class="btn block" data-a="${mode === "login" ? "doLogin" : "doSignup"}">${esc(t(mode === "login" ? "log_in" : "sign_up"))}</button>
         ${mode === "login" ? `<button class="link" data-a="authMode" data-id="forgot">${esc(t("forgot"))}</button>` : ""}`;
   frame({ title: CFG.fallbackName, tabs: false, body: `
-    <div class="hero"><img src="logo.svg" alt="" width="150"><div class="hero-name">${esc(CFG.fallbackName)}</div><div class="hero-tag">${esc(CFG.tagline || "")}</div></div>
+    <p class="muted" style="margin:0 0 12px;text-align:center;letter-spacing:.04em">${esc(CFG.tagline || "")}</p>
     <div class="row" style="justify-content:flex-end;margin-bottom:10px"><span>🌐</span><div style="width:150px">${langSelect("lang", S.lang)}</div></div>
     <div class="card">${inner}</div>
     <div id="tsts"></div>
     <p class="small muted center" style="min-height:0">${esc(t("install_tip"))}</p>
-    <p class="small muted center" style="min-height:0">${esc(t("not_advice"))}</p>
-    <footer class="gf"><img src="gaufree-mark.svg" alt="GauFree" width="74"><div><span class="gau">Gau</span><span class="free">free</span><div class="gf-tag">A GauFree Academy</div></div></footer>` });
+    <p class="small muted center" style="min-height:0">${esc(t("not_advice"))}</p>` });
   showTestimonials();
   $("#lang").onchange = async (e) => { S.lang = e.target.value; localStorage.setItem("lang", S.lang); await loadStrings(S.lang); views.signin(); };
   const go = $("[data-a=doLogin],[data-a=doSignup]");
