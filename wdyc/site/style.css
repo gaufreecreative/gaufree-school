@@ -137,3 +137,4 @@ footer.gf{display:flex;align-items:center;justify-content:center;gap:8px;margin:
 footer.gf .gau,footer.gf .free{font-family:"Playfair Display",Georgia,serif;font-weight:700;font-size:20px;color:#4E6A8E}
 footer.gf .free{color:#D98A5A}
 .gf-tag{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+footer.gfwm{text-align:center;margin:18px 0 10px}footer.gfwm img{display:block;margin:0 auto 4px;width:120px;height:auto;filter:drop-shadow(0 1px 1px rgba(38,48,74,.18))}.gf-tag{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
