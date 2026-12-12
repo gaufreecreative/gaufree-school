@@ -221,8 +221,7 @@ views.signin = () => {
     <div class="card">${inner}</div>
     <div id="tsts"></div>
     <p class="small muted center" style="min-height:0">${esc(t("install_tip"))}</p>
-    <p class="small muted center" style="min-height:0">${esc(t("not_advice"))}</p>
-    <footer class="gf"><img src="gaufree-mark.svg" alt="GauFree" width="74"><div><span class="gau">Gau</span><span class="free">free</span><div class="gf-tag">A GauFree Academy</div></div></footer>` });
+    <p class="small muted center" style="min-height:0">${esc(t("not_advice"))}</p>` });
   showTestimonials();
   $("#lang").onchange = async (e) => { S.lang = e.target.value; localStorage.setItem("lang", S.lang); await loadStrings(S.lang); views.signin(); };
   const go = $("[data-a=doLogin],[data-a=doSignup]");
