@@ -127,6 +127,8 @@ const groupBoxes = (sel = []) => GROUPS.map((g) => `<label class="check"><input 
 const readGroups = () => [...document.querySelectorAll("input[name=grp]:checked")].map((x) => x.value);
 const groupPills = (gs) => (gs || []).map((g) => `<span class="pill">${esc(t("g_" + g))}</span>`).join(" ");
 
+const crestFooter = () => `<footer class="gfwm"><img src="gaufree-crest.png" alt="GauFree" width="120"><div class="gf-tag">A GauFree Academy</div></footer>`;
+
 // ---------- navigation ----------
 const views = {};
 function go(view, arg, push = true) {
@@ -222,7 +224,7 @@ views.signin = () => {
     <div id="tsts"></div>
     <p class="small muted center" style="min-height:0">${esc(t("install_tip"))}</p>
     <p class="small muted center" style="min-height:0">${esc(t("not_advice"))}</p>
-    <footer class="gfwm"><img src="gaufree-crest.png" alt="GauFree" width="120"><div class="gf-tag">A GauFree Academy</div></footer>` });
+    ${crestFooter()}` });
   showTestimonials();
   $("#lang").onchange = async (e) => { S.lang = e.target.value; localStorage.setItem("lang", S.lang); await loadStrings(S.lang); views.signin(); };
   const go = $("[data-a=doLogin],[data-a=doSignup]");
@@ -360,7 +362,8 @@ views.learn = async () => {
         <div class="icon">${esc(tp.icon)}</div>
         <div class="grow"><div class="title">${esc(topicTitle(tp))}</div><div class="small muted clamp">${esc(topicSummary(tp))}</div></div><div>›</div>
       </div>`).join("") : `<div class="empty">${esc(t("no_topics"))}</div>`}`}
-    ${own?.length ? `<h2>${esc(t("lessons"))}</h2>${own.map((l) => lessonCard(l, ownTr[l.id])).join("")}` : ""}` });
+    ${own?.length ? `<h2>${esc(t("lessons"))}</h2>${own.map((l) => lessonCard(l, ownTr[l.id])).join("")}` : ""}
+    ${crestFooter()}` });
 };
 async function titlesFor(lessons) {
   // translated titles for a list (uses cache rows the student can read)
@@ -884,7 +887,8 @@ views.me = async () => {
     <p class="small muted">${esc(t("signed_in_as", { email: S.who.email }))}</p>
     <button class="btn ghost block" data-a="signOut">${esc(t("sign_out"))}</button>
     <p class="small muted" style="margin-top:16px">${esc(t("install_tip"))}</p>
-    <p class="small muted">${esc(t("not_advice"))}</p>` });
+    <p class="small muted">${esc(t("not_advice"))}</p>
+    ${crestFooter()}` });
 };
 A.saveMe = async () => {
   const { data, error } = await sb.rpc("wdyc_update_me", { p_name: $("#mn").value, p_lang: $("#ml").value, p_groups: isTeacher() ? null : readGroups() });
