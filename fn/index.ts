@@ -20,7 +20,7 @@ async function config() {
   if (e2) throw e2;
   const { data: st } = await sb.from("school_settings").select("key,value");
   cfg = Object.fromEntries([...(c ?? []), ...(s ?? []), ...(st ?? []).map((r) => ({ name: r.key, value: r.value }))].map((r) => [r.name, r.value]));
-  cfg.app_url ||= "https://offscript-academy.netlify.app/";
+  cfg.app_url ||= "https://offscriptacademy.online/";
   webpush.setVapidDetails(cfg.app_url, cfg.vapid_public, cfg.vapid_private);
   cfgAt = Date.now();
   return cfg;

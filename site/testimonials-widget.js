@@ -1,6 +1,6 @@
 // Off-Script testimonials widget. Paste on any website:
 //   <div id="offscript-testimonials"></div>
-//   <script src="https://offscript-academy.netlify.app/testimonials-widget.js" defer></script>
+//   <script src="https://offscriptacademy.online/testimonials-widget.js" defer></script>
 // Options on the div: data-lang="es" (default: the visitor's browser language),
 // data-title="What students say", data-max="6", data-theme="light" or "dark".
 (() => {
