@@ -7,7 +7,7 @@ const CFG = window.SCHOOL_CONFIG;
 const RECOVERY = /type=recovery/.test(location.hash);
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
 const FN = CFG.supabaseUrl + "/functions/v1/wdyc-hook";
-const UI_VERSION = "1";
+const UI_VERSION = "2";
 
 // Languages offered at sign-up. Any two-letter code the translator supports works.
 const LANGS = [
@@ -31,7 +31,7 @@ const EN = {
   email: "Email", send_code: "Email me a sign-in link", code: "Code from the email", sign_in: "Sign in",
   code_sent: "Check your email and tap the sign-in link. It can take a minute.", other_email: "Use a different email",
   language: "Language", app_lang_note: "The whole app will be shown in this language.",
-  apply_title: "Join Who Do You Control", apply_intro: "Tell us a little about you. Christa reviews every application.", groups_q: "I am a… (pick any)", g_parent: "Parent or caregiver", g_educator: "Teacher or educator", g_adhd: "Woman or mother with ADHD", agree: "I understand this is education and lived experience, not medical, diagnostic or therapy advice. I will describe situations, never a child's name, school or other details that could identify them.", agree_needed: "Please tick the box to continue.", not_advice: "Education and lived experience, not medical or therapy advice. In a crisis, call or text 988 (Canada) or your local emergency number.", for_you: "For you", all_topics: "All topics", child_note: "Describe the situation, not the child: no names, schools, photos or details that could identify a child or student.", privacy: "Your questions are private. Only Christa sees them.", groups_label: "About me", free_tester: "Free tester",
+  apply_title: "Join Who Do You Control", apply_intro: "Tell us a little about you. Christa reviews every application.", groups_q: "I am a… (pick any)", g_parent: "Parent or caregiver", g_educator: "Teacher or educator", g_adhd: "Woman or mother with ADHD", agree: "I understand this is education and lived experience, not medical, diagnostic or therapy advice. I will describe situations, never a child's name, school or other details that could identify them.", agree_needed: "Please tick the box to continue.", not_advice: "Education and lived experience, not medical or therapy advice. In a crisis, call or text 988 (Canada) or your local emergency number.", for_you: "For you", all_topics: "All topics", child_note: "Describe the situation, not the child: no names, schools, photos or details that could identify a child or student.", privacy: "Your questions are private. Only Christa and her support team see them.", groups_label: "About me", free_tester: "Free tester",
   your_name: "Your name", why: "What brings you here? (optional)", send_application: "Send application",
   pending_title: "Application sent", pending_body: "Christa will review it soon. You'll hear back as soon as it's approved.",
   check_again: "Check again", declined_title: "Not approved", declined_body: "Your application wasn't approved this time. You can apply again.",
