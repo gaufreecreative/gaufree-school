@@ -103,7 +103,7 @@ function frame({ title, back = false, body, tabs = true }) {
     : [["learn", "📚", t("learn")], ["ask", "✍️", t("ask")], ["mine", "💬", t("my_questions")], ["me", "🙂", t("me")]];
   $("#app").innerHTML = `
     <header class="top">
-      ${back ? `<button class="back" data-a="back" aria-label="${esc(t("back"))}">‹</button>` : `<img class="crest" src="icon.svg" alt="">`}
+      ${back ? `<button class="back" data-a="back" aria-label="${esc(t("back"))}">‹</button>` : `<img class="crest" src="icon-192.png" alt="">`}
       <h1>${esc(title)}</h1>
     </header>
     <main>${body}</main>
@@ -218,7 +218,7 @@ views.signin = () => {
         <button class="btn block" data-a="${mode === "login" ? "doLogin" : "doSignup"}">${esc(t(mode === "login" ? "log_in" : "sign_up"))}</button>
         ${mode === "login" ? `<button class="link" data-a="authMode" data-id="forgot">${esc(t("forgot"))}</button>` : ""}`;
   frame({ title: CFG.fallbackName, tabs: false, body: `
-    <div class="hero"><img src="logo.svg" alt="" width="150"><div class="hero-name">${esc(CFG.fallbackName)}</div><div class="hero-tag">${esc(CFG.tagline || "")}</div></div>
+    <div class="hero"><img src="logo.png" alt="Who Do You Control logo" width="170"><div class="hero-name">${esc(CFG.fallbackName)}</div><div class="hero-tag">${esc(CFG.tagline || "")}</div></div>
     <div class="row" style="justify-content:flex-end;margin-bottom:10px"><span>🌐</span><div style="width:150px">${langSelect("lang", S.lang)}</div></div>
     <div class="card">${inner}</div>
     <div id="tsts"></div>
